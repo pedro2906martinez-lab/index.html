@@ -1,0 +1,3203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestor Pro V3 - Cronómetros + Agenda + Pizarra</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.0/jspdf.plugin.autotable.min.js"></script>
+<style>
+:root {
+--bg: #f4f6f8; --card-bg: #fff; --text: #2c3e50; --text-light: #666;
+--border: #e0e0e0; --primary: #2196F3; --success: #4CAF50; --danger: #e53935;
+--warning: #ff9800; --gray: #9e9e9e; --shadow: rgba(0,0,0,0.08);
+--edit-bg: rgba(33,150,243,0.1); --file-bg: #ff9800;
+}
+.dark-mode {
+--bg: #121212; --card-bg: #1e1e1e; --text: #e0e0e0; --text-light: #aaa;
+--border: #333; --primary: #64b5f6; --success: #66bb6a; --danger: #ef5350;
+--warning: #ffa726; --gray: #757575; --shadow: rgba(0,0,0,0.3);
+--edit-bg: rgba(100,181,246,0.15); --file-bg: #ffa726;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+body { background: var(--bg); color: var(--text); padding: 20px; transition: background 0.3s, color 0.3s; }
+h1, h2 { text-align: center; margin-bottom: 20px; }
+.nav-tabs { display: flex; gap: 10px; justify-content: center; margin-bottom: 25px; flex-wrap: wrap; }
+.nav-tab { padding: 12px 24px; border: none; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: 500; background: var(--gray); color: var(--text); transition: 0.2s; }
+.nav-tab.active { background: var(--primary); color: white; }
+.nav-tab:hover { opacity: 0.85; transform: translateY(-1px); }
+.storage-indicator {
+max-width: 1000px; margin: 0 auto 15px; padding: 12px 18px;
+background: var(--card-bg); border-radius: 10px; box-shadow: 0 2px 8px var(--shadow);
+display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+border-left: 4px solid var(--success);
+}
+.storage-indicator.unset { border-left-color: var(--warning); }
+.storage-indicator .storage-icon { font-size: 1.5em; }
+.storage-indicator .storage-info { flex: 1; min-width: 200px; }
+.storage-indicator .storage-label { font-size: 0.8em; color: var(--text-light); }
+.storage-indicator .storage-path { font-weight: bold; font-family: 'Consolas', monospace; color: var(--primary); word-break: break-all; }
+.storage-indicator .storage-status { font-size: 0.75em; margin-top: 2px; }
+.storage-indicator .storage-status.synced { color: var(--success); }
+.storage-indicator .storage-status.pending { color: var(--warning); }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; max-width: 1000px; margin: 0 auto 20px; }
+.form-grid input, .form-grid select { padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; background: var(--card-bg); color: var(--text); }
+.filter-section { display: flex; gap: 10px; max-width: 1000px; margin: 0 auto 20px; align-items: center; flex-wrap: wrap; justify-content: center; background: var(--card-bg); padding: 15px; border-radius: 10px; box-shadow: 0 2px 8px var(--shadow); }
+.filter-section select, .filter-section input { padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; background: var(--bg); color: var(--text); }
+.filter-section select { width: 200px; cursor: pointer; }
+.filter-section input { flex: 1; min-width: 150px; }
+.controls { display: flex; gap: 10px; justify-content: center; margin-bottom: 25px; flex-wrap: wrap; align-items: center; }
+.btn { padding: 10px 16px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; color: white; transition: 0.2s; font-weight: 500; }
+.btn:hover { opacity: 0.85; transform: translateY(-1px); }
+.btn-add { background: var(--success); }
+.btn-manual { background: #607d8b; }
+.btn-agenda { background: #9c27b0; }
+.btn-export { background: var(--warning); color: #000; }
+.btn-excel { background: #1D6F42; }
+.btn-pdf { background: #c62828; }
+.btn-theme { background: var(--gray); }
+.btn-backup { background: #00796b; }
+.btn-restore { background: #004d40; }
+.btn-del { background: var(--danger); padding: 4px 8px; font-size: 0.8em; }
+.btn-float { background: #e91e63; }
+.btn-float.active { background: #ad1457; box-shadow: 0 0 10px rgba(233,30,99,0.5); }
+.btn-clear { background: #b71c1c; }
+.btn-folder { background: #ff5722; }
+.btn-board { background: #ffc107; color: #000; }
+.btn-view { background: #3f51b5; color: white; padding: 4px 8px; font-size: 0.8em; }
+.btn-print { background: #455a64; color: white; padding: 4px 8px; font-size: 0.8em; }
+.btn-copy { background: #009688; color: white; padding: 4px 8px; font-size: 0.8em; }
+.btn-edit-all { background: #ff6f00; color: white; padding: 6px 12px; font-size: 0.85em; }
+.toggle-label { display:flex; align-items:center; gap:6px; background:var(--card-bg); padding:8px 14px; border-radius:8px; cursor:pointer; font-weight:500; box-shadow: 0 2px 5px var(--shadow); border: 1px solid var(--border); }
+.toggle-label input { width: auto; cursor: pointer; }
+.container-table {
+max-width: 100%;
+margin: 0 auto 20px;
+overflow-x: auto;
+border-radius: 8px;
+background: var(--card-bg);
+box-shadow: 0 3px 10px var(--shadow);
+border: 1px solid var(--border);
+}
+.timers-table, .agenda-table, .files-table {
+width: max-content;
+min-width: 100%;
+border-collapse: separate;
+border-spacing: 0;
+background: transparent;
+}
+.timers-table th, .agenda-table th, .files-table th {
+background: var(--bg);
+padding: 14px 12px;
+text-align: left;
+font-weight: 600;
+color: var(--text-light);
+border-bottom: 2px solid var(--border);
+white-space: nowrap;
+position: sticky;
+top: 0;
+z-index: 10;
+}
+.timers-table td, .agenda-table td, .files-table td {
+padding: 10px 12px;
+border-bottom: 1px solid var(--border);
+vertical-align: middle;
+}
+.timers-table tfoot { background: var(--bg); font-weight: bold; border-top: 2px solid var(--border); }
+.timers-table tfoot td { padding: 16px 12px; font-size: 1.05em; }
+.timers-table .col-control {
+position: sticky; left: 0; z-index: 5;
+background: var(--card-bg); border-right: 2px solid var(--border);
+min-width: 90px; text-align: center;
+}
+.timers-table .col-acciones {
+position: sticky; right: 0; z-index: 5;
+background: var(--card-bg); border-left: 2px solid var(--border);
+min-width: 260px; white-space: nowrap;
+}
+.timers-table thead .col-control,
+.timers-table thead .col-acciones {
+z-index: 15; background: var(--bg);
+}
+.timer-row:hover .col-control,
+.timer-row:hover .col-acciones { background: var(--edit-bg); }
+.timer-row.running .col-control,
+.timer-row.running .col-acciones { background: rgba(76, 175, 80, 0.1); }
+.timer-row.running:hover .col-control,
+.timer-row.running:hover .col-acciones { background: rgba(76, 175, 80, 0.15); }
+.timers-table .col-trabajo { min-width: 180px; }
+.timers-table .col-empresa { min-width: 150px; }
+.timers-table .col-tipo { min-width: 130px; }
+.timers-table .col-detalle { min-width: 200px; max-width: 300px; }
+.timers-table .col-custom { min-width: 130px; }
+.timers-table .col-tiempo { min-width: 140px; }
+.timer-row, .agenda-row, .file-row { transition: background 0.2s, border-left 0.2s; border-left: 4px solid transparent; }
+.timer-row:hover, .agenda-row:hover, .file-row:hover { background: var(--edit-bg); }
+.timer-row.running { background: rgba(76, 175, 80, 0.1) !important; border-left: 4px solid var(--success); }
+.timer-row.running .timer-display-inline { color: var(--success); font-weight: 800; }
+.agenda-row.alarm-active { background: rgba(229, 57, 53, 0.12) !important; border-left: 4px solid var(--danger); animation: alarmBlink 1.5s infinite; }
+@keyframes alarmBlink { 0%, 100% { background: rgba(229, 57, 53, 0.12); } 50% { background: rgba(229, 57, 53, 0.25); } }
+.btn-icon { padding: 6px 10px; font-size: 1.1em; border-radius: 6px; margin: 0 2px; }
+.btn-play { background: var(--primary); color: white; }
+.btn-stop { background: var(--danger); color: white; }
+.btn-reset { background: var(--warning); color: #000; }
+.btn-close { background: var(--gray); color: white; }
+.btn-edit { background: var(--primary); color: white; }
+.btn-download { background: var(--success); padding: 4px 8px; font-size: 0.8em; }
+.timer-display-inline { font-size: 1.1em; font-weight: bold; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.time-info-inline { font-size: 0.7em; color: var(--text-light); margin-top: 2px; }
+.company-badge { padding: 4px 10px; border-radius: 12px; color: white; font-size: 0.8em; font-weight: bold; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.editable-field { cursor: pointer; padding: 4px 6px; border-radius: 4px; transition: background 0.2s; position: relative; display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.editable-field:hover { background: var(--edit-bg); }
+.editable-field::after { content: '✏️'; position: absolute; right: 2px; top: 2px; font-size: 0.7em; opacity: 0.5; }
+.edit-input { padding: 4px 6px; font-size: inherit; border: 1px solid var(--primary); border-radius: 4px; width: 100%; background: var(--card-bg); color: var(--text); }
+.status-select { padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border); font-weight: bold; font-size: 0.85em; cursor: pointer; outline: none; }
+.status-pendiente { background: rgba(255, 152, 0, 0.15); color: var(--warning); border-color: var(--warning); }
+.status-desarrollo { background: rgba(33, 150, 243, 0.15); color: var(--primary); border-color: var(--primary); }
+.status-terminado { background: rgba(76, 175, 80, 0.15); color: var(--success); border-color: var(--success); }
+.recurrence-badge { background: var(--primary); color: white; padding: 2px 8px; border-radius: 12px; font-size: 0.75em; font-weight: bold; margin-left: 8px; }
+.pagination { display: flex; justify-content: center; gap: 5px; margin: 15px 0; flex-wrap: wrap; }
+.pagination button { padding: 6px 12px; border: 1px solid var(--border); background: var(--card-bg); color: var(--text); border-radius: 6px; cursor: pointer; font-size: 0.9em; }
+.pagination button.active { background: var(--primary); color: white; border-color: var(--primary); }
+.pagination button:disabled { opacity: 0.5; cursor: not-allowed; }
+.calendar-controls { display: flex; justify-content: center; align-items: center; gap: 15px; margin-bottom: 20px; flex-wrap: wrap; }
+.calendar-controls h2 { margin: 0; min-width: 200px; text-align: center; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; background: var(--card-bg); padding: 15px; border-radius: 12px; box-shadow: 0 3px 10px var(--shadow); max-width: 1200px; margin: 0 auto; }
+.cal-day-header { text-align: center; font-weight: bold; padding: 10px; color: var(--text-light); }
+.cal-day { min-height: 100px; background: var(--bg); border-radius: 8px; padding: 8px; position: relative; border: 1px solid var(--border); transition: 0.2s; }
+.cal-day.today { border: 2px solid var(--primary); background: rgba(33,150,243,0.05); }
+.cal-day.other-month { opacity: 0.3; }
+.cal-date { font-weight: bold; font-size: 0.9em; margin-bottom: 5px; }
+.cal-event { font-size: 0.75em; padding: 3px 5px; border-radius: 4px; margin-bottom: 3px; color: white; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; font-weight: 500; transition: transform 0.1s; }
+.cal-event:hover { transform: scale(1.05); z-index: 5; }
+.config-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 1200px; margin: 0 auto; }
+.config-card { background: var(--card-bg); padding: 20px; border-radius: 12px; box-shadow: 0 3px 10px var(--shadow); }
+.config-card h3 { margin-bottom: 15px; color: var(--primary); border-bottom: 2px solid var(--border); padding-bottom: 8px; }
+.add-row { display: flex; gap: 10px; margin-bottom: 15px; }
+.add-row input { flex: 1; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
+.config-list { list-style: none; max-height: 400px; overflow-y: auto; }
+.config-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; background: var(--bg); border-radius: 6px; margin-bottom: 8px; border-left: 4px solid var(--primary); }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 25px; }
+.stat-card { background: var(--bg); padding: 20px; border-radius: 10px; text-align: center; border-top: 4px solid var(--primary); }
+.stat-value { font-size: 2em; font-weight: bold; color: var(--primary); margin: 8px 0; }
+.stat-label { color: var(--text-light); font-size: 0.9em; }
+.hidden { display: none !important; }
+.modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 999; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: 0.3s; }
+.modal-overlay.active { opacity: 1; pointer-events: all; }
+.modal-content { background: var(--card-bg); padding: 25px; border-radius: 12px; width: 90%; max-width: 700px; box-shadow: 0 10px 30px var(--shadow); transform: translateY(20px); transition: 0.3s; max-height: 90vh; overflow-y: auto; }
+.modal-overlay.active .modal-content { transform: translateY(0); }
+.modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+.modal-close { background: none; border: none; font-size: 1.5em; cursor: pointer; color: var(--text-light); }
+.modal-form input, .modal-form select, .modal-form textarea { width: 100%; padding: 10px; margin: 8px 0; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); font-family: inherit; }
+.modal-form textarea { resize: vertical; min-height: 80px; }
+.modal-form label { font-size:0.85em; color:var(--text-light); display:block; margin-top:8px; }
+.modal-btns { display: flex; gap: 10px; margin-top: 15px; }
+.modal-btns .btn { flex: 1; }
+.detail-item { padding: 12px; background: var(--bg); border-radius: 8px; margin-bottom: 10px; border-left: 4px solid var(--primary); }
+.detail-item strong { display: block; color: var(--text-light); font-size: 0.85em; margin-bottom: 4px; }
+.detail-item .detail-value { word-break: break-word; white-space: pre-wrap; }
+.empty-state { text-align: center; padding: 40px; color: var(--text-light); font-size: 1.1em; }
+.alert-item { padding: 12px; background: var(--bg); border-radius: 8px; margin-bottom: 10px; border-left: 5px solid var(--danger); }
+.drop-zone { border: 2px dashed var(--border); border-radius: 8px; padding: 20px; text-align: center; background: var(--bg); cursor: pointer; transition: 0.2s; margin: 10px 0; }
+.drop-zone:hover, .drop-zone.dragover { border-color: var(--primary); background: var(--edit-bg); }
+.drop-zone-icon { font-size: 2em; margin-bottom: 8px; }
+.drop-zone-text { color: var(--text-light); font-size: 0.9em; }
+.file-preview-list { max-height: 200px; overflow-y: auto; margin: 10px 0; }
+.file-preview-item { display: flex; align-items: center; gap: 10px; padding: 8px; background: var(--bg); border-radius: 6px; margin-bottom: 6px; }
+.file-preview-item img { width: 50px; height: 50px; object-fit: cover; border-radius: 4px; }
+.file-preview-item .file-icon { font-size: 2em; }
+.file-preview-item .file-info { flex: 1; }
+.file-preview-item .file-name { font-weight: 500; font-size: 0.9em; word-break: break-all; }
+.file-preview-item .file-size { font-size: 0.75em; color: var(--text-light); }
+.file-preview-item .btn-remove { background: var(--danger); color: white; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.8em; }
+.file-thumb { width: 60px; height: 60px; object-fit: cover; border-radius: 4px; cursor: pointer; }
+.file-type-icon { font-size: 1.5em; }
+.file-size-text { font-size: 0.85em; color: var(--text-light); }
+.image-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 1000; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: 0.3s; }
+.image-modal.active { opacity: 1; pointer-events: all; }
+.image-modal img { max-width: 90%; max-height: 90%; border-radius: 8px; }
+.image-modal-close { position: absolute; top: 20px; right: 20px; background: white; color: black; border: none; width: 40px; height: 40px; border-radius: 50%; font-size: 1.5em; cursor: pointer; }
+.floating-panel {
+position: fixed; bottom: 20px; right: 20px; width: 320px;
+background: var(--card-bg); border-radius: 12px;
+box-shadow: 0 8px 25px rgba(0,0,0,0.3); border: 2px solid var(--primary);
+z-index: 998; padding: 15px; display: none; animation: slideIn 0.3s ease;
+}
+.floating-panel.visible { display: block; }
+.floating-panel.running { border-color: var(--success); animation: pulseBorder 2s infinite; }
+@keyframes slideIn { from { transform: translateY(100px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes pulseBorder { 0%,100% { box-shadow: 0 8px 25px rgba(0,0,0,0.3); } 50% { box-shadow: 0 8px 25px rgba(76,175,80,0.5); } }
+.float-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.float-header h4 { margin: 0; color: var(--primary); font-size: 1em; }
+.float-close { background: none; border: none; font-size: 1.2em; cursor: pointer; color: var(--text-light); }
+.float-content { font-size: 0.9em; }
+.float-name { font-weight: bold; margin-bottom: 6px; word-break: break-word; color: var(--text); }
+.float-company { color: var(--text-light); font-size: 0.85em; margin-bottom: 8px; }
+.float-timer { font-size: 1.8em; font-weight: bold; text-align: center; color: var(--success); font-variant-numeric: tabular-nums; margin: 10px 0; padding: 8px; background: var(--bg); border-radius: 8px; }
+.float-status { text-align: center; font-size: 0.85em; color: var(--text-light); margin-top: 8px; }
+.float-empty { text-align: center; color: var(--text-light); padding: 20px 0; }
+
+/* 🆕🆕🆕 PIZARRA MEJORADA - VIEWPORT CON SCROLL Y ZOOM */
+.board-viewport {
+position: relative;
+width: 100%;
+max-width: 1400px;
+height: 700px;
+margin: 0 auto;
+border-radius: 12px;
+overflow: auto;
+background: #2a2416;
+border: 3px solid #8b6f47;
+box-shadow: 0 5px 20px var(--shadow);
+scrollbar-width: thin;
+scrollbar-color: #8b6f47 #2a2416;
+}
+.board-viewport::-webkit-scrollbar { width: 14px; height: 14px; }
+.board-viewport::-webkit-scrollbar-track { background: #2a2416; border-radius: 7px; }
+.board-viewport::-webkit-scrollbar-thumb { background: #8b6f47; border-radius: 7px; border: 2px solid #2a2416; }
+.board-viewport::-webkit-scrollbar-thumb:hover { background: #a0835a; }
+.board-viewport::-webkit-scrollbar-corner { background: #2a2416; }
+.dark-mode .board-viewport {
+background: #0f0d08;
+border-color: #5a4a30;
+}
+.board-canvas {
+position: relative;
+width: 4000px;
+height: 3000px;
+transform-origin: 0 0;
+background:
+linear-gradient(rgba(0,0,0,0.04) 1px, transparent 1px),
+linear-gradient(90deg, rgba(0,0,0,0.04) 1px, transparent 1px),
+linear-gradient(135deg, #f5e6c8 0%, #e8d5a8 100%);
+background-size: 40px 40px, 40px 40px, 100% 100%;
+transition: transform 0.15s ease;
+}
+.dark-mode .board-canvas {
+background:
+linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px),
+linear-gradient(135deg, #2a2416 0%, #1a1610 100%);
+}
+.board-zoom-controls {
+display: flex;
+gap: 10px;
+align-items: center;
+padding: 12px 15px;
+background: var(--card-bg);
+border-radius: 10px 10px 0 0;
+border-bottom: 2px solid var(--border);
+box-shadow: 0 2px 8px var(--shadow);
+flex-wrap: wrap;
+max-width: 1400px;
+margin: 0 auto;
+justify-content: center;
+}
+.zoom-btn {
+width: 36px; height: 36px;
+border: 1px solid var(--border);
+background: var(--bg);
+color: var(--text);
+border-radius: 6px;
+cursor: pointer;
+font-size: 1.1em;
+font-weight: bold;
+display: flex; align-items: center; justify-content: center;
+transition: 0.2s;
+}
+.zoom-btn:hover { background: var(--primary); color: white; border-color: var(--primary); }
+.zoom-display {
+min-width: 70px;
+padding: 6px 12px;
+background: var(--bg);
+border: 1px solid var(--border);
+border-radius: 6px;
+text-align: center;
+font-weight: bold;
+font-variant-numeric: tabular-nums;
+color: var(--primary);
+}
+.zoom-slider {
+flex: 1;
+min-width: 120px;
+max-width: 250px;
+height: 6px;
+-webkit-appearance: none;
+appearance: none;
+background: var(--border);
+border-radius: 3px;
+outline: none;
+}
+.zoom-slider::-webkit-slider-thumb {
+-webkit-appearance: none;
+appearance: none;
+width: 18px; height: 18px;
+background: var(--primary);
+border-radius: 50%;
+cursor: pointer;
+border: 2px solid white;
+box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+}
+.zoom-slider::-moz-range-thumb {
+width: 18px; height: 18px;
+background: var(--primary);
+border-radius: 50%;
+cursor: pointer;
+border: 2px solid white;
+}
+.color-palette { display: flex; gap: 5px; align-items: center; }
+.color-swatch {
+width: 25px; height: 25px; border-radius: 50%;
+cursor: pointer; border: 2px solid white;
+box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+transition: transform 0.1s;
+}
+.color-swatch:hover { transform: scale(1.2); }
+.color-swatch.active { border-color: var(--text); transform: scale(1.15); }
+
+/* 🆕🆕🆕 POST-IT MEJORADO CON RESIZE E IMÁGENES */
+.postit {
+position: absolute;
+padding: 30px 12px 18px 12px;
+border-radius: 4px;
+box-shadow: 3px 3px 10px rgba(0,0,0,0.25), 0 0 0 1px rgba(0,0,0,0.05);
+cursor: grab;
+font-family: 'Comic Sans MS', 'Segoe UI', cursive;
+font-size: 14px;
+color: #333;
+user-select: none;
+transition: box-shadow 0.2s;
+transform: rotate(var(--rotation, 0deg));
+word-wrap: break-word;
+overflow: hidden;
+display: flex;
+flex-direction: column;
+}
+.postit::before {
+content: '';
+position: absolute;
+top: 0; left: 50%;
+transform: translateX(-50%);
+width: 40px; height: 18px;
+background: rgba(0,0,0,0.15);
+border-radius: 0 0 4px 4px;
+}
+.postit:hover { box-shadow: 5px 5px 15px rgba(0,0,0,0.35); z-index: 10; }
+.postit.dragging { cursor: grabbing; opacity: 0.85; z-index: 100; transform: rotate(0deg) scale(1.02); }
+.postit.selected { outline: 3px dashed var(--primary); outline-offset: 3px; }
+.postit.paste-ready { outline: 3px solid var(--success); outline-offset: 3px; animation: pastePulse 1.5s infinite; }
+@keyframes pastePulse { 0%,100% { outline-color: var(--success); } 50% { outline-color: transparent; } }
+.postit-text {
+flex: 1;
+width: 100%;
+min-height: 40px;
+outline: none;
+background: transparent;
+border: none;
+resize: none;
+font-family: inherit;
+font-size: inherit;
+color: inherit;
+cursor: text;
+overflow-y: auto;
+}
+.postit-images {
+display: flex;
+flex-wrap: wrap;
+gap: 4px;
+margin-top: 6px;
+padding-top: 6px;
+border-top: 1px dashed rgba(0,0,0,0.2);
+max-height: 40%;
+overflow-y: auto;
+}
+.postit-img-wrapper {
+position: relative;
+display: inline-block;
+}
+.postit-img-thumb {
+width: 50px;
+height: 50px;
+object-fit: cover;
+border-radius: 3px;
+cursor: pointer;
+border: 2px solid rgba(0,0,0,0.2);
+transition: transform 0.1s;
+}
+.postit-img-thumb:hover { transform: scale(1.1); border-color: var(--primary); }
+.postit-img-remove {
+position: absolute;
+top: -6px;
+right: -6px;
+width: 18px;
+height: 18px;
+background: var(--danger);
+color: white;
+border: none;
+border-radius: 50%;
+font-size: 0.7em;
+cursor: pointer;
+display: flex;
+align-items: center;
+justify-content: center;
+opacity: 0;
+transition: opacity 0.2s;
+z-index: 5;
+}
+.postit-img-wrapper:hover .postit-img-remove { opacity: 1; }
+.postit-paste-hint {
+font-size: 0.7em;
+color: rgba(0,0,0,0.5);
+text-align: center;
+padding: 4px;
+font-style: italic;
+margin-top: 4px;
+}
+.postit-resize-handle {
+position: absolute;
+bottom: 0;
+right: 0;
+width: 18px;
+height: 18px;
+cursor: nwse-resize;
+background: linear-gradient(135deg, transparent 50%, rgba(0,0,0,0.3) 50%);
+border-radius: 0 0 4px 0;
+opacity: 0;
+transition: opacity 0.2s;
+z-index: 5;
+}
+.postit:hover .postit-resize-handle { opacity: 1; }
+.postit-resize-handle:hover { background: linear-gradient(135deg, transparent 50%, rgba(0,0,0,0.6) 50%); }
+.postit-event-link {
+font-size: 0.7em;
+color: rgba(0,0,0,0.6);
+margin-top: 6px;
+padding-top: 6px;
+border-top: 1px dashed rgba(0,0,0,0.2);
+cursor: pointer;
+flex-shrink: 0;
+}
+.postit-event-link:hover { text-decoration: underline; }
+.postit-actions {
+position: absolute;
+top: 2px;
+right: 2px;
+display: none;
+gap: 2px;
+z-index: 6;
+}
+.postit:hover .postit-actions { display: flex; }
+.postit-action-btn {
+background: rgba(255,255,255,0.85);
+border: none;
+width: 22px;
+height: 22px;
+border-radius: 50%;
+cursor: pointer;
+font-size: 0.75em;
+display: flex;
+align-items: center;
+justify-content: center;
+transition: background 0.2s;
+}
+.postit-action-btn:hover { background: rgba(255,255,255,1); }
+.postit-action-btn.paste-btn { background: rgba(76,175,80,0.85); color: white; }
+.postit-action-btn.paste-btn:hover { background: rgba(76,175,80,1); }
+
+.board-info-bar {
+display: flex;
+justify-content: space-between;
+align-items: center;
+padding: 8px 15px;
+background: var(--card-bg);
+border-radius: 8px;
+margin: 10px auto;
+max-width: 1400px;
+font-size: 0.85em;
+color: var(--text-light);
+box-shadow: 0 2px 5px var(--shadow);
+flex-wrap: wrap;
+gap: 10px;
+}
+.board-info-bar strong { color: var(--primary); }
+
+.storage-report {
+background: var(--card-bg);
+padding: 20px;
+border-radius: 12px;
+box-shadow: 0 3px 10px var(--shadow);
+max-width: 1200px;
+margin: 0 auto 20px;
+}
+.storage-report h3 { color: var(--primary); margin-bottom: 15px; border-bottom: 2px solid var(--border); padding-bottom: 8px; }
+.storage-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
+.storage-bar-item { background: var(--bg); padding: 12px; border-radius: 8px; }
+.storage-bar-label { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 0.9em; }
+.storage-bar-track { width: 100%; height: 10px; background: var(--border); border-radius: 5px; overflow: hidden; }
+.storage-bar-fill { height: 100%; background: linear-gradient(90deg, var(--success), var(--warning)); transition: width 0.5s; }
+.storage-bar-fill.critical { background: linear-gradient(90deg, var(--warning), var(--danger)); }
+.storage-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 15px; }
+.storage-detail-item { background: var(--bg); padding: 10px; border-radius: 6px; text-align: center; border-left: 3px solid var(--primary); }
+.storage-detail-value { font-size: 1.3em; font-weight: bold; color: var(--primary); }
+.storage-detail-label { font-size: 0.8em; color: var(--text-light); margin-top: 4px; }
+.date-filter-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; background: var(--card-bg); padding: 12px; border-radius: 10px; box-shadow: 0 2px 8px var(--shadow); max-width: 1000px; margin: 0 auto 15px; }
+.date-filter-row label { font-size: 0.85em; color: var(--text-light); font-weight: 500; }
+.date-filter-row input[type="date"] { padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.detail-grid .detail-item.full { grid-column: 1 / -1; }
+.custom-col-select { padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--card-bg); color: var(--text); font-size: 0.85em; width: 100%; }
+@media print {
+body * { visibility: hidden; }
+#printArea, #printArea * { visibility: visible; }
+#printArea { position: absolute; left: 0; top: 0; width: 100%; }
+.no-print { display: none !important; }
+}
+#printArea { display: none; }
+#printArea.active { display: block; padding: 20px; background: white; color: black; }
+#printArea h2 { text-align: center; margin-bottom: 15px; }
+#printArea table { width: 100%; border-collapse: collapse; }
+#printArea th, #printArea td { border: 1px solid #333; padding: 6px; text-align: left; font-size: 0.9em; }
+#printArea th { background: #eee; }
+@media (max-width: 600px) {
+.form-grid, .config-grid { grid-template-columns: 1fr; }
+.filter-section { flex-direction: column; align-items: stretch; }
+.filter-section select, .filter-section input { width: 100%; }
+.cal-day { min-height: 60px; padding: 4px; }
+.cal-event { font-size: 0.65em; }
+.floating-panel { width: 90%; right: 5%; bottom: 10px; }
+.board-viewport { height: 500px; }
+.postit { font-size: 12px; }
+.storage-bars { grid-template-columns: 1fr; }
+.detail-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<h1>🕒 Gestor Pro V3</h1>
+<div class="nav-tabs">
+<button class="nav-tab active" onclick="showView('timers', this)">⏱️ Cronómetros</button>
+<button class="nav-tab" onclick="showView('agenda', this)">📅 Agenda</button>
+<button class="nav-tab" onclick="showView('board', this)">📌 Pizarra</button>
+<button class="nav-tab" onclick="showView('files', this)">📁 Archivos</button>
+<button class="nav-tab" onclick="showView('calendar', this)">📆 Calendario</button>
+<button class="nav-tab" onclick="showView('dashboard', this)">📊 Dashboard</button>
+<button class="nav-tab" onclick="showView('config', this)">⚙️ Configuración</button>
+</div>
+<div class="storage-indicator unset" id="storageIndicator">
+<div class="storage-icon">💾</div>
+<div class="storage-info">
+<div class="storage-label">ALMACENAMIENTO EN DISCO</div>
+<div class="storage-path" id="storagePath">Sin carpeta configurada</div>
+<div class="storage-status pending" id="storageStatus">Los datos solo se guardan en el navegador</div>
+</div>
+<button class="btn btn-folder" id="selectFolderBtn">📁 Elegir Carpeta</button>
+<button class="btn btn-theme" id="clearFolderBtn" style="display:none;">✖ Quitar</button>
+</div>
+<div id="timersView">
+<div class="form-grid">
+<input type="text" id="companyInput" list="companyList" placeholder="🏢 Empresa" oninput="filterJobsByCompany(this.value, 'taskNameList')">
+<datalist id="companyList"></datalist>
+<select id="typeInput"></select>
+<input type="text" id="taskNameInput" list="taskNameList" placeholder="📌 Nombre del trabajo">
+<datalist id="taskNameList"></datalist>
+<input type="text" id="detailInput" placeholder="📝 Detalle (opcional)">
+</div>
+<div id="customFieldsForm" class="form-grid"></div>
+<div class="controls">
+<button id="addBtn" class="btn btn-add">➕ Nuevo</button>
+<button id="manualBtn" class="btn btn-manual">📝 Carga Manual</button>
+<button id="excelBtn" class="btn btn-excel">📊 Excel Filtrado</button>
+<button id="pdfBtn" class="btn btn-pdf">📄 PDF Filtrado</button>
+<button id="exportAllBtn" class="btn btn-backup">💾 Backup</button>
+<button id="importAllBtn" class="btn btn-restore">📂 Restaurar</button>
+<input type="file" id="importFileInput" accept=".json" style="display:none;">
+<button id="themeBtn" class="btn btn-theme">🌙 Modo</button>
+<button id="floatBtn" class="btn btn-float">📺 Flotante</button>
+<button id="clearTimersBtn" class="btn btn-clear">🗑️ Borrar Cronómetros</button>
+<label class="toggle-label">
+<input type="checkbox" id="tickSoundToggle"> 🔊 Tic-tac
+</label>
+</div>
+<div class="date-filter-row">
+<label>📅 Desde:</label>
+<input type="date" id="filterFechaInicio">
+<label>📅 Hasta:</label>
+<input type="date" id="filterFechaFin">
+<button class="btn" style="background:var(--primary);" onclick="clearDateFilter()">🔄 Limpiar fechas</button>
+</div>
+<div class="filter-section" style="max-width: 1200px;">
+<div style="display:flex; align-items:center; gap:6px; font-weight:600; color:var(--primary);">🔍 FILTROS:</div>
+<select id="filterEmpresa" style="min-width:220px; font-weight:500;"><option value="all">🏢 Todas las Empresas</option></select>
+<select id="filterTipo"><option value="all">📁 Todos los Tipos</option></select>
+<input type="text" id="filterTrabajo" placeholder="🔍 Buscar trabajo...">
+<select id="filterEstado"><option value="all">⏱️ Todos</option><option value="activo">▶️ Activos</option><option value="detenido">⏸️ Detenidos</option></select>
+</div>
+<div class="container-table">
+<table class="timers-table" id="timersTable">
+<thead id="timersHead"></thead>
+<tbody id="timersBody"></tbody>
+<tfoot></tfoot>
+</table>
+</div>
+<div class="pagination" id="paginationTimers"></div>
+</div>
+<div id="agendaView" class="hidden">
+<div class="controls">
+<button id="addAgendaBtn" class="btn btn-agenda">➕ Nuevo Evento</button>
+<button id="clearAgendaBtn" class="btn btn-clear">🗑️ Borrar Agenda</button>
+<label class="toggle-label">
+<input type="checkbox" id="toggleAlertPopup" checked> 🔔 Alerta al entrar
+</label>
+<button class="btn btn-theme" onclick="probarSonido()">🔊 Probar Sonido</button>
+</div>
+<div class="filter-section">
+<select id="filterAgendaEmpresa"><option value="all">🏢 Todas las Empresas</option></select>
+<select id="filterAgendaEstado">
+<option value="all">📌 Todos los Estados</option>
+<option value="pendiente">🟠 Pendiente</option>
+<option value="desarrollo">🔵 En Desarrollo</option>
+<option value="terminado">🟢 Terminado</option>
+</select>
+<input type="text" id="filterAgendaTexto" placeholder="🔍 Buscar evento...">
+</div>
+<div class="container-table">
+<table class="agenda-table">
+<thead><tr><th>📅 Fecha</th><th>🏢 Empresa</th><th>📝 Detalle</th><th>⏰ Alarma</th><th>📌 Estado</th><th>📌</th><th style="width: 140px;">Acciones</th></tr></thead>
+<tbody id="agendaBody"></tbody>
+</table>
+</div>
+<div class="pagination" id="paginationAgenda"></div>
+</div>
+<!-- 🆕🆕🆕 VISTA PIZARRA MEJORADA -->
+<div id="boardView" class="hidden">
+<h2>📌 Pizarra de Post-It</h2>
+<div class="board-zoom-controls">
+<button class="btn btn-add" onclick="openPostItModal()">➕ Nuevo</button>
+<button class="btn" style="background: var(--primary);" onclick="createPostItFromSelectedEvent()">📎 Desde Evento</button>
+<div class="color-palette">
+<span style="font-size:0.85em; color:var(--text-light);">Color:</span>
+<div class="color-swatch active" style="background:#fff59d;" data-color="#fff59d" onclick="selectBoardColor(this)"></div>
+<div class="color-swatch" style="background:#f48fb1;" data-color="#f48fb1" onclick="selectBoardColor(this)"></div>
+<div class="color-swatch" style="background:#81d4fa;" data-color="#81d4fa" onclick="selectBoardColor(this)"></div>
+<div class="color-swatch" style="background:#a5d6a7;" data-color="#a5d6a7" onclick="selectBoardColor(this)"></div>
+<div class="color-swatch" style="background:#ffcc80;" data-color="#ffcc80" onclick="selectBoardColor(this)"></div>
+<div class="color-swatch" style="background:#ce93d8;" data-color="#ce93d8" onclick="selectBoardColor(this)"></div>
+<div class="color-swatch" style="background:#ffffff;" data-color="#ffffff" onclick="selectBoardColor(this)"></div>
+</div>
+<div style="display:flex; align-items:center; gap:6px; border-left:2px solid var(--border); padding-left:10px;">
+<span style="font-size:0.85em; color:var(--text-light);">🔍 Zoom:</span>
+<button class="zoom-btn" onclick="changeZoom(-0.1)" title="Reducir zoom">−</button>
+<div class="zoom-display" id="zoomDisplay">100%</div>
+<button class="zoom-btn" onclick="changeZoom(0.1)" title="Aumentar zoom">+</button>
+<button class="zoom-btn" onclick="resetZoom()" title="Restablecer" style="font-size:0.8em;">↺</button>
+<input type="range" class="zoom-slider" id="zoomSlider" min="20" max="300" value="100" oninput="setZoomFromSlider(this.value)">
+</div>
+<button class="btn btn-clear" onclick="clearBoard()">🗑️ Limpiar</button>
+<button class="btn" style="background: var(--warning); color: #000;" onclick="autoArrangeBoard()">🔲 Ordenar</button>
+</div>
+<div class="board-viewport" id="boardViewport">
+<div class="board-canvas" id="boardCanvas"></div>
+</div>
+<div class="board-info-bar">
+<div>💡 <strong>Arrastra</strong> para mover • <strong>Esquina inferior</strong> para redimensionar • <strong>📋</strong> o <strong>Ctrl+V</strong> para pegar imágenes • <strong>Ctrl+Rueda</strong> para zoom</div>
+<div>📊 Post-Its: <strong id="boardCountInfo">0</strong> | Zoom: <strong id="boardZoomInfo">100%</strong></div>
+</div>
+</div>
+<div id="filesView" class="hidden">
+<h2>📁 Base de Datos de Archivos Adjuntos</h2>
+<div class="filter-section">
+<select id="filterFileType">
+<option value="all">📋 Todos los Tipos</option>
+<option value="image">🖼️ Imágenes</option>
+<option value="pdf">📄 PDF</option>
+<option value="excel">📊 Excel</option>
+<option value="word">📝 Word</option>
+<option value="other">📦 Otros</option>
+</select>
+<input type="text" id="filterFileText" placeholder="🔍 Buscar archivo...">
+<select id="filterFileEvent">
+<option value="all">📅 Todos los Eventos</option>
+</select>
+</div>
+<div class="stats-grid" style="max-width: 1000px; margin: 0 auto 20px;">
+<div class="stat-card"><div class="stat-label">📁 Total Archivos</div><div class="stat-value" id="statTotalFiles">0</div></div>
+<div class="stat-card"><div class="stat-label">💾 Espacio Usado</div><div class="stat-value" id="statTotalSize">0 MB</div></div>
+<div class="stat-card"><div class="stat-label">🖼️ Imágenes</div><div class="stat-value" id="statImages">0</div></div>
+<div class="stat-card"><div class="stat-label">📄 Documentos</div><div class="stat-value" id="statDocs">0</div></div>
+</div>
+<div class="container-table">
+<table class="files-table">
+<thead><tr><th>🖼️ Vista</th><th>📄 Nombre</th><th>📋 Tipo</th><th>💾 Tamaño</th><th>📅 Evento</th><th>🕒 Fecha Subida</th><th style="width: 150px;">Acciones</th></tr></thead>
+<tbody id="filesBody"></tbody>
+</table>
+</div>
+<div class="pagination" id="paginationFiles"></div>
+</div>
+<div id="calendarView" class="hidden">
+<div class="calendar-controls">
+<button class="btn" onclick="changeMonth(-1)">◀ Anterior</button>
+<h2 id="calendarTitle"></h2>
+<button class="btn" onclick="changeMonth(1)">Siguiente ▶</button>
+<button class="btn btn-theme" onclick="changeMonth(0)">Hoy</button>
+</div>
+<div class="filter-section">
+<select id="calFilterEmpresa" onchange="renderCalendar()"><option value="all">🏢 Todas</option></select>
+<select id="calFilterEstado" onchange="renderCalendar()">
+<option value="all">📌 Todos</option><option value="pendiente">🟠 Pendiente</option><option value="desarrollo">🔵 Desarrollo</option><option value="terminado">🟢 Terminado</option>
+</select>
+</div>
+<div id="calendarGrid" class="calendar-grid"></div>
+</div>
+<div id="dashboardView" class="hidden">
+<div class="controls"><button id="refreshDashBtn" class="btn" style="background: var(--success);">🔄 Actualizar</button></div>
+<div class="stats-grid">
+<div class="stat-card"><div class="stat-label">⏱️ Total Horas</div><div class="stat-value" id="statTotalHours">0h</div></div>
+<div class="stat-card"><div class="stat-label">📋 Trabajos</div><div class="stat-value" id="statTotalJobs">0</div></div>
+<div class="stat-card"><div class="stat-label">🏢 Empresas</div><div class="stat-value" id="statTotalCompanies">0</div></div>
+<div class="stat-card"><div class="stat-label">📅 Eventos</div><div class="stat-value" id="statTotalAgenda">0</div></div>
+</div>
+<div class="dashboard-section" style="background: var(--card-bg); padding: 25px; border-radius: 12px; box-shadow: 0 3px 10px var(--shadow); margin-bottom: 20px;">
+<h2>🏆 Resumen Detallado por Empresa</h2>
+<div id="companyStatsList" style="margin-top:20px;"></div>
+</div>
+</div>
+<div id="configView" class="hidden">
+<h2>⚙️ Configuración</h2>
+<div class="controls" style="margin-bottom: 20px;">
+<button class="btn btn-sync" onclick="syncAndLinkAllData()" style="background: var(--primary);">🔄 Sincronizar y Vincular Todos los Datos</button>
+</div>
+<div class="storage-report">
+<h3>📊 Informe de Uso de Almacenamiento</h3>
+<div class="storage-bars">
+<div class="storage-bar-item">
+<div class="storage-bar-label">
+<span>💾 localStorage (Navegador)</span>
+<span id="lsUsageText">0 KB / 5 MB</span>
+</div>
+<div class="storage-bar-track"><div class="storage-bar-fill" id="lsUsageBar" style="width: 0%;"></div></div>
+</div>
+<div class="storage-bar-item">
+<div class="storage-bar-label">
+<span>🗄️ IndexedDB (Archivos - Sin límite)</span>
+<span id="idbUsageText">0 MB</span>
+</div>
+<div class="storage-bar-track"><div class="storage-bar-fill" id="idbUsageBar" style="width: 0%;"></div></div>
+</div>
+</div>
+<div class="storage-details">
+<div class="storage-detail-item"><div class="storage-detail-value" id="storageCronos">0</div><div class="storage-detail-label">Cronómetros</div></div>
+<div class="storage-detail-item"><div class="storage-detail-value" id="storageAgenda">0</div><div class="storage-detail-label">Eventos Agenda</div></div>
+<div class="storage-detail-item"><div class="storage-detail-value" id="storageFiles">0</div><div class="storage-detail-label">Archivos Adjuntos</div></div>
+<div class="storage-detail-item"><div class="storage-detail-value" id="storagePostIts">0</div><div class="storage-detail-label">Post-It</div></div>
+<div class="storage-detail-item"><div class="storage-detail-value" id="storageTotal">0 KB</div><div class="storage-detail-label">Total Consumido</div></div>
+<div class="storage-detail-item"><div class="storage-detail-value" id="storageQuota">-</div><div class="storage-detail-label">Cuota del Navegador</div></div>
+<div class="storage-detail-item"><div class="storage-detail-value" id="storageFree">-</div><div class="storage-detail-label">Espacio Libre Estimado</div></div>
+</div>
+<div style="display:flex; gap:10px; margin-top:15px; flex-wrap:wrap;">
+<button class="btn" style="background: var(--primary);" onclick="updateStorageReport()">🔄 Actualizar Informe</button>
+<button class="btn" style="background: var(--success);" onclick="exportIDBToDisk()">💾 Respaldar IndexedDB a Disco</button>
+</div>
+<p style="font-size:0.8em; color:var(--text-light); margin-top:10px;">
+ℹ️ IndexedDB puede almacenar datos prácticamente sin límite (depende del espacio libre en tu disco).
+Se recomienda usar "📁 Elegir Carpeta" para respaldos automáticos en disco.
+</p>
+</div>
+<div class="config-grid">
+<div class="config-card">
+<h3>🏢 Gestión de Empresas</h3>
+<div class="add-row"><input type="text" id="newCompanyInput" placeholder="Nombre..."><button class="btn btn-add" onclick="addCompany()">➕</button></div>
+<ul id="companyListConfig" class="config-list"></ul>
+</div>
+<div class="config-card">
+<h3>📌 Trabajos por Empresa</h3>
+<select id="configCompanySelect" onchange="renderConfigJobs()" style="width:100%; margin-bottom:15px; padding:10px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text);"></select>
+<div class="add-row"><input type="text" id="newJobInput" placeholder="Trabajo..."><button class="btn btn-add" onclick="addJob()">➕</button></div>
+<ul id="jobListConfig" class="config-list"></ul>
+</div>
+</div>
+<div class="config-card" style="max-width: 1200px; margin: 20px auto;">
+<h3>📁 Tipos de Trabajo (Desplegable)</h3>
+<div class="add-row"><input type="text" id="newTypeInput" placeholder="Nuevo tipo..."><button class="btn btn-add" onclick="addType()">➕</button></div>
+<ul id="typeListConfig" class="config-list"></ul>
+</div>
+<div class="config-card" style="max-width: 1200px; margin: 20px auto;">
+<h3>🧩 Campos Personalizados (Desplegables)</h3>
+<p style="color: var(--text-light); font-size: 0.85em; margin-bottom: 15px;">Crea campos adicionales con opciones desplegables que aparecerán en los cronómetros.</p>
+<div class="add-row">
+<input type="text" id="newCustomFieldName" placeholder="Nombre del campo (ej: Prioridad, Zona, Cliente)...">
+<button class="btn btn-add" onclick="addCustomField()">➕ Crear Campo</button>
+</div>
+<div id="customFieldsList"></div>
+</div>
+</div>
+<div id="manualModal" class="modal-overlay">
+<div class="modal-content">
+<div class="modal-header"><h3>📝 Carga Manual</h3><button class="modal-close" onclick="closeModal('manualModal')">×</button></div>
+<div class="modal-form">
+<input type="text" id="manEmpresa" list="companyList" placeholder="🏢 Empresa" oninput="filterJobsByCompany(this.value, 'manTaskNameList')">
+<select id="manTipo"></select>
+<input type="text" id="manNombre" list="manTaskNameList" placeholder="📌 Nombre"><datalist id="manTaskNameList"></datalist>
+<input type="text" id="manDetalle" placeholder="📝 Detalle">
+<div id="manCustomFields"></div>
+<label>🕒 Inicio</label><input type="datetime-local" id="manInicio">
+<label>🛑 Fin</label><input type="datetime-local" id="manFin">
+<div class="modal-btns"><button class="btn" style="background:var(--gray)" onclick="closeModal('manualModal')">Cancelar</button><button class="btn btn-manual" onclick="guardarManual()">💾 Guardar</button></div>
+</div>
+</div>
+</div>
+<div id="timerDetailModal" class="modal-overlay">
+<div class="modal-content">
+<div class="modal-header"><h3>📋 Detalle del Cronómetro</h3><button class="modal-close" onclick="closeModal('timerDetailModal')">×</button></div>
+<div id="timerDetailBody"></div>
+<div class="modal-btns">
+<button class="btn btn-edit-all" onclick="editTimerFromModal()">✏️ Editar Todo</button>
+<button class="btn btn-print" onclick="printTimerFromModal()">🖨️ Imprimir</button>
+<button class="btn" style="background:var(--gray)" onclick="closeModal('timerDetailModal')">Cerrar</button>
+</div>
+</div>
+</div>
+<div id="timerEditModal" class="modal-overlay">
+<div class="modal-content">
+<div class="modal-header"><h3>✏️ Editar Cronómetro</h3><button class="modal-close" onclick="closeModal('timerEditModal')">×</button></div>
+<div class="modal-form">
+<input type="hidden" id="editTimerId">
+<label>📌 Nombre del Trabajo</label>
+<input type="text" id="editTimerNombre" list="companyList" placeholder="Nombre...">
+<label>🏢 Empresa</label>
+<input type="text" id="editTimerEmpresa" list="companyList" placeholder="Empresa...">
+<label>📁 Tipo</label>
+<select id="editTimerTipo"></select>
+<label>📝 Detalle</label>
+<textarea id="editTimerDetalle" placeholder="Detalle del trabajo..." style="min-height:100px;"></textarea>
+<div id="editTimerCustomFields"></div>
+<div class="modal-btns">
+<button class="btn" style="background:var(--gray)" onclick="closeModal('timerEditModal')">Cancelar</button>
+<button class="btn btn-add" onclick="saveTimerEdit()">💾 Guardar Cambios</button>
+</div>
+</div>
+</div>
+</div>
+<div id="agendaModal" class="modal-overlay">
+<div class="modal-content">
+<div class="modal-header"><h3 id="agendaModalTitle">📅 Nuevo Evento</h3><button class="modal-close" onclick="closeModal('agendaModal')">×</button></div>
+<div class="modal-form">
+<input type="hidden" id="agendaId">
+<label>📅 Fecha</label><input type="date" id="agendaFecha">
+<input type="text" id="agendaEmpresa" list="companyList" placeholder="🏢 Empresa">
+<textarea id="agendaDetalle" placeholder="📝 Detalle"></textarea>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+<div><label>⏰ Inicio Alarma</label><input type="time" id="agendaHoraInicio"></div>
+<div><label>⏰ Fin Alarma</label><input type="time" id="agendaHoraFin"></div>
+</div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+<div>
+<label>🔁 Repetir</label>
+<select id="agendaRecurrencia"><option value="ninguna">No repetir</option><option value="diaria">🔁 Diario</option><option value="semanal">🔁 Semanal</option><option value="mensual">🔁 Mensual</option></select>
+</div>
+<div>
+<label>📌 Estado</label>
+<select id="agendaEstado"><option value="pendiente">🟠 Pendiente</option><option value="desarrollo">🔵 En Desarrollo</option><option value="terminado">🟢 Terminado</option></select>
+</div>
+</div>
+<div style="margin-top: 15px; border-top: 2px solid var(--border); padding-top: 15px;">
+<h4 style="margin-bottom: 10px; color: var(--primary);">📎 Archivos Adjuntos</h4>
+<div id="pasteZone" class="drop-zone" tabindex="0">
+<div class="drop-zone-icon">📋</div>
+<div class="drop-zone-text">
+<strong>Haz clic aquí y presiona Ctrl+V</strong> para pegar una captura de pantalla<br>
+<small>O arrastra archivos aquí</small>
+</div>
+</div>
+<label>📁 Seleccionar archivos</label>
+<input type="file" id="agendaFileInput" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,image/*">
+<div id="filePreviewList" class="file-preview-list"></div>
+</div>
+<div class="modal-btns"><button class="btn" style="background:var(--gray)" onclick="closeModal('agendaModal')">Cancelar</button><button class="btn btn-agenda" onclick="guardarAgendaItem()">💾 Guardar</button></div>
+</div>
+</div>
+</div>
+<!-- 🆕🆕🆕 MODAL POST-IT CON TAMAÑO PERSONALIZABLE -->
+<div id="postitModal" class="modal-overlay">
+<div class="modal-content">
+<div class="modal-header"><h3 id="postitModalTitle">📌 Nuevo Post-It</h3><button class="modal-close" onclick="closeModal('postitModal')">×</button></div>
+<div class="modal-form">
+<input type="hidden" id="postitId">
+<label>📝 Contenido</label>
+<textarea id="postitText" placeholder="Escribe tu nota..." style="min-height: 100px;"></textarea>
+<label>🎨 Color</label>
+<div class="color-palette" style="margin: 8px 0; flex-wrap: wrap;">
+<div class="color-swatch active" style="background:#fff59d;" data-color="#fff59d" onclick="selectPostItColor(this)"></div>
+<div class="color-swatch" style="background:#f48fb1;" data-color="#f48fb1" onclick="selectPostItColor(this)"></div>
+<div class="color-swatch" style="background:#81d4fa;" data-color="#81d4fa" onclick="selectPostItColor(this)"></div>
+<div class="color-swatch" style="background:#a5d6a7;" data-color="#a5d6a7" onclick="selectPostItColor(this)"></div>
+<div class="color-swatch" style="background:#ffcc80;" data-color="#ffcc80" onclick="selectPostItColor(this)"></div>
+<div class="color-swatch" style="background:#ce93d8;" data-color="#ce93d8" onclick="selectPostItColor(this)"></div>
+<div class="color-swatch" style="background:#ffffff;" data-color="#ffffff" onclick="selectPostItColor(this)"></div>
+</div>
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+<div>
+<label>📏 Ancho (px)</label>
+<input type="number" id="postitWidth" value="220" min="140" max="700">
+</div>
+<div>
+<label>📐 Alto (px)</label>
+<input type="number" id="postitHeight" value="180" min="120" max="900">
+</div>
+</div>
+<label>📅 Vincular a evento de Agenda (opcional)</label>
+<select id="postitEventSelect">
+<option value="">-- Sin vincular --</option>
+</select>
+<div class="modal-btns">
+<button class="btn" style="background:var(--gray)" onclick="closeModal('postitModal')">Cancelar</button>
+<button class="btn btn-agenda" onclick="savePostIt()">💾 Guardar</button>
+</div>
+</div>
+</div>
+</div>
+<div id="eventDetailModal" class="modal-overlay">
+<div class="modal-content">
+<div class="modal-header"><h3>📋 Detalle del Evento</h3><button class="modal-close" onclick="closeModal('eventDetailModal')">×</button></div>
+<div id="detailEventBody"></div>
+<div class="modal-btns">
+<button class="btn btn-board" onclick="createPostItFromDetailEvent()">📌 Crear Post-It</button>
+<button class="btn btn-agenda" onclick="closeModal('eventDetailModal')">Cerrar</button>
+</div>
+</div>
+</div>
+<div id="alertModal" class="modal-overlay">
+<div class="modal-content">
+<div class="modal-header"><h3>⚠️ Alertas de Agenda</h3><button class="modal-close" onclick="closeModal('alertModal')">×</button></div>
+<div id="alertModalBody" style="max-height: 400px; overflow-y: auto;"></div>
+<div class="modal-btns"><button class="btn btn-agenda" onclick="closeModal('alertModal')">Entendido</button></div>
+</div>
+</div>
+<div id="imageModal" class="image-modal">
+<button class="image-modal-close" onclick="closeImageModal()">×</button>
+<img id="imageModalImg" src="" alt="Vista completa">
+</div>
+<div id="floatingPanel" class="floating-panel">
+<div class="float-header">
+<h4>⏱️ Cronómetro Activo</h4>
+<button class="float-close" onclick="toggleFloat()">✕</button>
+</div>
+<div class="float-content"><div id="floatContent"></div></div>
+</div>
+<div id="printArea"></div>
+<script>
+// ==========================================
+// 🎨 UTILIDADES
+// ==========================================
+const companyColorCache = {};
+const companyPalette = ['#2196F3','#4CAF50','#FF9800','#E91E63','#9C27B0','#00BCD4','#795548','#607D8B','#F44336','#3F51B5'];
+function getCompanyColor(name) {
+if (!name) return '#9e9e9e';
+if (companyColorCache[name]) return companyColorCache[name];
+let hash = 0;
+for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+const color = companyPalette[Math.abs(hash) % companyPalette.length];
+companyColorCache[name] = color;
+return color;
+}
+let configData = { companies: [], jobs: {}, types: [], customFields: {} };
+function loadConfig() {
+const raw = localStorage.getItem('app_config_v3');
+if (raw) {
+configData = JSON.parse(raw);
+if (!configData.types) configData.types = [];
+if (!configData.customFields) configData.customFields = {};
+} else {
+configData.companies = JSON.parse(localStorage.getItem('saved_companies') || '[]');
+saveConfig();
+}
+}
+function saveConfig() { localStorage.setItem('app_config_v3', JSON.stringify(configData)); scheduleDiskSave(); }
+function addCompany() {
+const name = document.getElementById('newCompanyInput').value.trim();
+if (name && !configData.companies.includes(name)) { configData.companies.push(name); configData.jobs[name] = []; saveConfig(); renderConfigPage(); updateAllDatalists(); }
+document.getElementById('newCompanyInput').value = '';
+}
+function deleteCompany(name) {
+if (confirm(`¿Eliminar "${name}" y sus trabajos?`)) {
+configData.companies = configData.companies.filter(c => c !== name); delete configData.jobs[name]; saveConfig(); renderConfigPage(); updateAllDatalists();
+}
+}
+function addJob() {
+const company = document.getElementById('configCompanySelect').value;
+const job = document.getElementById('newJobInput').value.trim();
+if (company && job && !configData.jobs[company].includes(job)) { configData.jobs[company].push(job); saveConfig(); renderConfigJobs(); updateAllDatalists(); }
+document.getElementById('newJobInput').value = '';
+}
+function deleteJob(company, job) {
+configData.jobs[company] = configData.jobs[company].filter(j => j !== job); saveConfig(); renderConfigJobs(); updateAllDatalists();
+}
+function addType() {
+const t = document.getElementById('newTypeInput').value.trim();
+if (t && !configData.types.includes(t)) { configData.types.push(t); configData.types.sort(); saveConfig(); renderTypeConfig(); updateAllDatalists(); }
+document.getElementById('newTypeInput').value = '';
+}
+function deleteType(t) {
+if (confirm(`¿Eliminar tipo "${t}"?`)) {
+configData.types = configData.types.filter(x => x !== t);
+saveConfig(); renderTypeConfig(); updateAllDatalists();
+}
+}
+function renderTypeConfig() {
+const list = document.getElementById('typeListConfig');
+list.innerHTML = '';
+if (configData.types.length === 0) {
+list.innerHTML = '<li style="color:var(--text-light); text-align:center; padding:20px;">No hay tipos. Añade uno arriba.</li>';
+return;
+}
+configData.types.forEach(t => {
+const li = document.createElement('li'); li.className = 'config-item';
+li.innerHTML = `<span>📁 ${t}</span><button class="btn btn-del" onclick="deleteType('${t.replace(/'/g, "\\'")}')">🗑️</button>`;
+list.appendChild(li);
+});
+}
+function addCustomField() {
+const name = document.getElementById('newCustomFieldName').value.trim();
+if (!name) { alert('⚠️ Ingresa un nombre para el campo'); return; }
+if (configData.customFields[name]) { alert('⚠️ Ya existe un campo con ese nombre'); return; }
+configData.customFields[name] = [];
+saveConfig();
+renderCustomFieldsConfig();
+renderCustomFieldsForm();
+updateAllDatalists();
+document.getElementById('newCustomFieldName').value = '';
+}
+function deleteCustomField(name) {
+if (confirm(`¿Eliminar el campo "${name}" y todas sus opciones?`)) {
+delete configData.customFields[name];
+Object.values(cronometros).forEach(c => { if (c.customValues) delete c.customValues[name]; });
+saveConfig(); guardarTodo();
+renderCustomFieldsConfig();
+renderCustomFieldsForm();
+renderTimers();
+}
+}
+function addCustomFieldOption(fieldName, inputId) {
+const input = document.getElementById(inputId);
+const opt = input.value.trim();
+if (!opt) return;
+if (!configData.customFields[fieldName].includes(opt)) {
+configData.customFields[fieldName].push(opt);
+saveConfig();
+renderCustomFieldsConfig();
+updateAllDatalists();
+renderTimers();
+}
+input.value = '';
+}
+function deleteCustomFieldOption(fieldName, opt) {
+configData.customFields[fieldName] = configData.customFields[fieldName].filter(o => o !== opt);
+saveConfig();
+renderCustomFieldsConfig();
+updateAllDatalists();
+renderTimers();
+}
+function renderCustomFieldsConfig() {
+const container = document.getElementById('customFieldsList');
+container.innerHTML = '';
+const fields = Object.keys(configData.customFields);
+if (fields.length === 0) {
+container.innerHTML = '<p style="color:var(--text-light); text-align:center; padding:20px;">No hay campos personalizados.</p>';
+return;
+}
+fields.forEach((fieldName, idx) => {
+const card = document.createElement('div');
+card.style.cssText = 'background: var(--bg); padding: 15px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid var(--primary);';
+const inputId = `cfOpt_${idx}`;
+let optsHtml = '';
+if (configData.customFields[fieldName].length === 0) {
+optsHtml = '<li style="color:var(--text-light); padding:8px; text-align:center;">Sin opciones</li>';
+} else {
+optsHtml = configData.customFields[fieldName].map(o =>
+`<li class="config-item" style="margin-bottom:4px;"><span>${o}</span><button class="btn btn-del" onclick="deleteCustomFieldOption('${fieldName.replace(/'/g,"\\'")}','${o.replace(/'/g,"\\'")}')">🗑️</button></li>`
+).join('');
+}
+card.innerHTML = `
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+<strong style="color:var(--primary);">🧩 ${fieldName}</strong>
+<button class="btn btn-del" onclick="deleteCustomField('${fieldName.replace(/'/g,"\\'")}')">🗑️ Eliminar campo</button>
+</div>
+<div class="add-row">
+<input type="text" id="${inputId}" placeholder="Nueva opción...">
+<button class="btn btn-add" onclick="addCustomFieldOption('${fieldName.replace(/'/g,"\\'")}','${inputId}')">➕</button>
+</div>
+<ul class="config-list" style="max-height:200px;">${optsHtml}</ul>
+`;
+container.appendChild(card);
+});
+}
+function renderCustomFieldsForm() {
+const formContainer = document.getElementById('customFieldsForm');
+const manContainer = document.getElementById('manCustomFields');
+formContainer.innerHTML = '';
+manContainer.innerHTML = '';
+const fields = Object.keys(configData.customFields);
+fields.forEach(fieldName => {
+const opts = configData.customFields[fieldName];
+const sel = document.createElement('select');
+sel.id = `cf_form_${fieldName}`;
+sel.className = 'custom-col-select';
+sel.innerHTML = `<option value="">-- ${fieldName} --</option>` + opts.map(o => `<option value="${o}">${o}</option>`).join('');
+formContainer.appendChild(sel);
+const sel2 = sel.cloneNode(true);
+sel2.id = `cf_man_${fieldName}`;
+const lbl = document.createElement('label');
+lbl.style.cssText = 'font-size:0.85em; color:var(--text-light);';
+lbl.textContent = `🧩 ${fieldName}`;
+manContainer.appendChild(lbl);
+manContainer.appendChild(sel2);
+});
+}
+function renderConfigPage() {
+const compList = document.getElementById('companyListConfig');
+compList.innerHTML = configData.companies.length ? '' : '<li style="color:var(--text-light); text-align:center; padding:20px;">No hay empresas</li>';
+configData.companies.sort().forEach(c => {
+const li = document.createElement('li'); li.className = 'config-item'; li.style.borderLeftColor = getCompanyColor(c);
+li.innerHTML = `<span>${c}</span><button class="btn btn-del" onclick="deleteCompany('${c.replace(/'/g, "\\'")}')">🗑️</button>`;
+compList.appendChild(li);
+});
+const sel = document.getElementById('configCompanySelect');
+sel.innerHTML = '<option value="">-- Seleccionar --</option>';
+configData.companies.sort().forEach(c => { const opt = document.createElement('option'); opt.value = c; sel.appendChild(opt); });
+renderConfigJobs();
+renderTypeConfig();
+renderCustomFieldsConfig();
+updateStorageReport();
+}
+function renderConfigJobs() {
+const company = document.getElementById('configCompanySelect').value;
+const jobList = document.getElementById('jobListConfig');
+jobList.innerHTML = '';
+if (!company) { jobList.innerHTML = '<li style="color:var(--text-light); text-align:center; padding:20px;">Selecciona una empresa</li>'; return; }
+const jobs = configData.jobs[company] || [];
+if (jobs.length === 0) { jobList.innerHTML = '<li style="color:var(--text-light); text-align:center; padding:20px;">No hay trabajos</li>'; return; }
+jobs.sort().forEach(j => {
+const li = document.createElement('li'); li.className = 'config-item';
+li.innerHTML = `<span>${j}</span><button class="btn btn-del" onclick="deleteJob('${company.replace(/'/g, "\\'")}', '${j.replace(/'/g, "\\'")}')">🗑️</button>`;
+jobList.appendChild(li);
+});
+}
+function filterJobsByCompany(companyName, datalistId) {
+const dl = document.getElementById(datalistId); if (!dl) return; dl.innerHTML = '';
+if (companyName.trim() && configData.jobs[companyName.trim()]) {
+configData.jobs[companyName.trim()].forEach(j => { const opt = document.createElement('option'); opt.value = j; dl.appendChild(opt); });
+}
+}
+function registerCompanyAndJob(company, job) {
+let changed = false; const c = company.trim(), j = job.trim();
+if (c && !configData.companies.includes(c)) { configData.companies.push(c); configData.jobs[c] = []; changed = true; }
+if (c && j) { if (!configData.jobs[c]) configData.jobs[c] = []; if (!configData.jobs[c].includes(j)) { configData.jobs[c].push(j); changed = true; } }
+if (changed) { saveConfig(); updateAllDatalists(); }
+}
+function updateAllDatalists() {
+const compDL = document.getElementById('companyList'); compDL.innerHTML = '';
+configData.companies.sort().forEach(c => { const opt = document.createElement('option'); opt.value = c; compDL.appendChild(opt); });
+['filterEmpresa', 'filterAgendaEmpresa', 'calFilterEmpresa'].forEach(id => {
+const sel = document.getElementById(id); if (!sel) return; const cv = sel.value;
+sel.innerHTML = '<option value="all">🏢 Todas las Empresas</option>';
+configData.companies.sort().forEach(emp => { const opt = document.createElement('option'); opt.value = emp; sel.appendChild(opt); });
+sel.value = configData.companies.includes(cv) ? cv : 'all';
+});
+const typeSel = document.getElementById('typeInput');
+const manTypeSel = document.getElementById('manTipo');
+const filterTipo = document.getElementById('filterTipo');
+[typeSel, manTypeSel].forEach(s => {
+if (!s) return;
+s.innerHTML = '<option value="">📁 Tipo (Opcional)</option>' + configData.types.map(t => `<option value="${t}">${t}</option>`).join('');
+});
+if (filterTipo) {
+const cv = filterTipo.value;
+filterTipo.innerHTML = '<option value="all">📁 Todos los Tipos</option>' + configData.types.map(t => `<option value="${t}">${t}</option>`).join('');
+filterTipo.value = cv;
+}
+}
+function syncAndLinkAllData() {
+let count = 0;
+Object.values(cronometros).forEach(c => {
+const emp = (c.empresa || '').trim(); const job = (c.nombre || '').trim();
+if (emp) {
+let exactEmp = configData.companies.find(x => x.toLowerCase() === emp.toLowerCase());
+if (!exactEmp) { configData.companies.push(emp); exactEmp = emp; }
+if (!configData.jobs[exactEmp]) configData.jobs[exactEmp] = [];
+if (job) {
+let exactJob = configData.jobs[exactEmp].find(x => x.toLowerCase() === job.toLowerCase());
+if (!exactJob) { configData.jobs[exactEmp].push(job); count++; }
+}
+}
+});
+saveConfig(); renderConfigPage(); updateAllDatalists();
+alert(`✅ Sincronización completa. Se vincularon ${count} trabajos nuevos.`);
+}
+// ==========================================
+// 💾 INDEXEDDB
+// ==========================================
+let db = null;
+const DB_NAME = 'GestorProDB';
+const DB_VERSION = 1;
+const STORE_NAME = 'files';
+function initDB() {
+return new Promise((resolve, reject) => {
+const request = indexedDB.open(DB_NAME, DB_VERSION);
+request.onerror = () => reject(request.error);
+request.onsuccess = () => { db = request.result; resolve(db); };
+request.onupgradeneeded = (event) => {
+const database = event.target.result;
+if (!database.objectStoreNames.contains(STORE_NAME)) {
+const store = database.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+store.createIndex('eventId', 'eventId', { unique: false });
+store.createIndex('type', 'type', { unique: false });
+store.createIndex('name', 'name', { unique: false });
+}
+};
+});
+}
+function addFileToDB(fileData) {
+return new Promise((resolve, reject) => {
+const transaction = db.transaction([STORE_NAME], 'readwrite');
+const store = transaction.objectStore(STORE_NAME);
+const request = store.add(fileData);
+request.onsuccess = () => resolve(request.result);
+request.onerror = () => reject(request.error);
+});
+}
+function getFileFromDB(id) {
+return new Promise((resolve, reject) => {
+const transaction = db.transaction([STORE_NAME], 'readonly');
+const store = transaction.objectStore(STORE_NAME);
+const request = store.get(id);
+request.onsuccess = () => resolve(request.result);
+request.onerror = () => reject(request.error);
+});
+}
+function getAllFilesFromDB() {
+return new Promise((resolve, reject) => {
+const transaction = db.transaction([STORE_NAME], 'readonly');
+const store = transaction.objectStore(STORE_NAME);
+const request = store.getAll();
+request.onsuccess = () => resolve(request.result);
+request.onerror = () => reject(request.error);
+});
+}
+function deleteFileFromDB(id) {
+return new Promise((resolve, reject) => {
+const transaction = db.transaction([STORE_NAME], 'readwrite');
+const store = transaction.objectStore(STORE_NAME);
+const request = store.delete(id);
+request.onsuccess = () => resolve();
+request.onerror = () => reject(request.error);
+});
+}
+function getFilesByEventId(eventId) {
+return new Promise((resolve, reject) => {
+const transaction = db.transaction([STORE_NAME], 'readonly');
+const store = transaction.objectStore(STORE_NAME);
+const index = store.index('eventId');
+const request = index.getAll(eventId);
+request.onsuccess = () => resolve(request.result);
+request.onerror = () => reject(request.error);
+});
+}
+function deleteFilesByEventId(eventId) {
+return new Promise(async (resolve, reject) => {
+try {
+const files = await getFilesByEventId(eventId);
+const transaction = db.transaction([STORE_NAME], 'readwrite');
+const store = transaction.objectStore(STORE_NAME);
+for (const file of files) { store.delete(file.id); }
+transaction.oncomplete = () => resolve();
+transaction.onerror = () => reject(transaction.error);
+} catch (e) { reject(e); }
+});
+}
+function clearAllFilesFromDB() {
+return new Promise((resolve, reject) => {
+const transaction = db.transaction([STORE_NAME], 'readwrite');
+const store = transaction.objectStore(STORE_NAME);
+const request = store.clear();
+request.onsuccess = () => resolve();
+request.onerror = () => reject(request.error);
+});
+}
+// ==========================================
+// 💾 GUARDADO EN DISCO
+// ==========================================
+let directoryHandle = null;
+let diskSaveScheduled = false;
+let lastDiskSaveStatus = 'pending';
+async function requestDirectoryHandle() {
+if (!('showDirectoryPicker' in window)) {
+alert('⚠️ Tu navegador no soporta guardado en disco. Usa Chrome o Edge.');
+return null;
+}
+try {
+const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+const perm = await handle.queryPermission({ mode: 'readwrite' });
+if (perm !== 'granted') {
+const req = await handle.requestPermission({ mode: 'readwrite' });
+if (req !== 'granted') { alert('❌ Permiso denegado.'); return null; }
+}
+directoryHandle = handle;
+localStorage.setItem('diskFolderName', handle.name);
+updateStorageIndicator();
+await saveAllToDisk();
+alert(`✅ Carpeta seleccionada: "${handle.name}"`);
+return handle;
+} catch (e) {
+if (e.name !== 'AbortError') console.error('Error:', e);
+return null;
+}
+}
+function clearDirectoryHandle() {
+directoryHandle = null;
+localStorage.removeItem('diskFolderName');
+updateStorageIndicator();
+}
+function updateStorageIndicator() {
+const indicator = document.getElementById('storageIndicator');
+const pathEl = document.getElementById('storagePath');
+const statusEl = document.getElementById('storageStatus');
+const clearBtn = document.getElementById('clearFolderBtn');
+if (directoryHandle) {
+indicator.classList.remove('unset');
+pathEl.textContent = `📂 ${directoryHandle.name}/`;
+statusEl.textContent = lastDiskSaveStatus === 'synced' ? '✅ Sincronizado' : '⏳ Pendiente...';
+statusEl.className = 'storage-status ' + (lastDiskSaveStatus === 'synced' ? 'synced' : 'pending');
+clearBtn.style.display = 'inline-block';
+} else {
+indicator.classList.add('unset');
+const savedName = localStorage.getItem('diskFolderName');
+pathEl.textContent = savedName ? `📂 ${savedName}/ (desconectada)` : 'Sin carpeta configurada';
+statusEl.textContent = '💻 Solo en navegador';
+statusEl.className = 'storage-status pending';
+clearBtn.style.display = 'none';
+}
+}
+async function saveAllToDisk() {
+if (!directoryHandle) { lastDiskSaveStatus = 'pending'; updateStorageIndicator(); return; }
+try {
+const perm = await directoryHandle.queryPermission({ mode: 'readwrite' });
+if (perm !== 'granted') {
+const req = await directoryHandle.requestPermission({ mode: 'readwrite' });
+if (req !== 'granted') { lastDiskSaveStatus = 'pending'; updateStorageIndicator(); return; }
+}
+const dataToSave = {
+version: 4,
+savedAt: new Date().toISOString(),
+cronometros: {},
+agenda: {},
+config: configData,
+postits: boardPostIts,
+boardZoom: boardZoom
+};
+Object.keys(cronometros).forEach(id => {
+const c = cronometros[id];
+dataToSave.cronometros[id] = {
+nombre: c.nombre, empresa: c.empresa, tipo: c.tipo, detalle: c.detalle,
+tiempoAcumulado: c.tiempoAcumulado, esManual: c.esManual,
+inicioOriginal: c.inicioOriginal?.toISOString(),
+finOriginal: c.finOriginal?.toISOString(),
+customValues: c.customValues || {}
+};
+});
+Object.keys(agendaItems).forEach(id => {
+const a = agendaItems[id];
+dataToSave.agenda[id] = {
+fecha: a.fecha, empresa: a.empresa, detalle: a.detalle,
+horaInicio: a.horaInicio, horaFin: a.horaFin,
+estado: a.estado, recurrencia: a.recurrencia
+};
+});
+await writeFileToDir('datos_completos.json', JSON.stringify(dataToSave, null, 2));
+await writeFileToDir('config.json', JSON.stringify(configData, null, 2));
+await writeFileToDir('postits.json', JSON.stringify(boardPostIts, null, 2));
+lastDiskSaveStatus = 'synced';
+updateStorageIndicator();
+} catch (e) {
+console.error('Error guardando:', e);
+lastDiskSaveStatus = 'pending';
+updateStorageIndicator();
+}
+}
+async function writeFileToDir(filename, content) {
+const fileHandle = await directoryHandle.getFileHandle(filename, { create: true });
+const writable = await fileHandle.createWritable();
+await writable.write(content);
+await writable.close();
+}
+function scheduleDiskSave() {
+if (!directoryHandle) return;
+if (diskSaveScheduled) return;
+diskSaveScheduled = true;
+lastDiskSaveStatus = 'pending';
+updateStorageIndicator();
+setTimeout(() => { diskSaveScheduled = false; saveAllToDisk(); }, 1500);
+}
+document.getElementById('selectFolderBtn').addEventListener('click', requestDirectoryHandle);
+document.getElementById('clearFolderBtn').addEventListener('click', () => {
+if (confirm('¿Desconectar carpeta?')) clearDirectoryHandle();
+});
+async function exportIDBToDisk() {
+try {
+const allFiles = await getAllFilesFromDB();
+if (allFiles.length === 0) {
+alert('ℹ️ No hay archivos en IndexedDB para respaldar.');
+return;
+}
+const data = {
+version: 1,
+exportedAt: new Date().toISOString(),
+totalFiles: allFiles.length,
+files: allFiles
+};
+const jsonStr = JSON.stringify(data, null, 2);
+if (directoryHandle) {
+const filename = `respaldo_indexeddb_${new Date().toISOString().slice(0,10)}.json`;
+await writeFileToDir(filename, jsonStr);
+alert(`✅ Respaldo guardado en disco:\n"${filename}"\n\n${allFiles.length} archivos respaldados.`);
+} else {
+const blob = new Blob([jsonStr], { type: 'application/json' });
+const a = document.createElement('a');
+a.href = URL.createObjectURL(blob);
+a.download = `respaldo_indexeddb_${new Date().toISOString().slice(0,10)}.json`;
+a.click();
+alert(`✅ Respaldo descargado:\n${allFiles.length} archivos respaldados.`);
+}
+} catch (e) {
+console.error('Error respaldando IndexedDB:', e);
+alert('❌ Error al respaldar: ' + e.message);
+}
+}
+// ==========================================
+// 📊 INFORME DE ALMACENAMIENTO
+// ==========================================
+function getLocalStorageSize() {
+let total = 0;
+for (let i = 0; i < localStorage.length; i++) {
+const key = localStorage.key(i);
+const value = localStorage.getItem(key);
+total += (key.length + value.length) * 2;
+}
+return total;
+}
+async function getIndexedDBSize() {
+return new Promise(async (resolve) => {
+try {
+const files = await getAllFilesFromDB();
+let total = 0;
+files.forEach(f => {
+total += (f.data?.length || 0) + (f.name?.length || 0) + 100;
+});
+resolve(total);
+} catch (e) { resolve(0); }
+});
+}
+async function updateStorageReport() {
+const lsBytes = getLocalStorageSize();
+const idbBytes = await getIndexedDBSize();
+const lsMB = lsBytes / (1024 * 1024);
+const idbMB = idbBytes / (1024 * 1024);
+const lsLimitMB = 5;
+document.getElementById('lsUsageText').textContent = `${(lsMB).toFixed(2)} MB / ~${lsLimitMB} MB`;
+document.getElementById('idbUsageText').textContent = idbMB < 1 ? `${(idbMB*1024).toFixed(1)} KB (sin límite)` : `${idbMB.toFixed(2)} MB (sin límite)`;
+const lsBar = document.getElementById('lsUsageBar');
+const idbBar = document.getElementById('idbUsageBar');
+const lsPct = Math.min(100, (lsMB / lsLimitMB) * 100);
+lsBar.style.width = lsPct + '%';
+lsBar.classList.toggle('critical', lsPct > 75);
+const idbPct = idbMB < 1 ? (idbMB * 100) : Math.min(95, 20 + Math.log10(idbMB) * 15);
+idbBar.style.width = idbPct + '%';
+idbBar.classList.remove('critical');
+document.getElementById('storageCronos').textContent = Object.keys(cronometros).length;
+document.getElementById('storageAgenda').textContent = Object.keys(agendaItems).length;
+const allFiles = await getAllFilesFromDB();
+document.getElementById('storageFiles').textContent = allFiles.length;
+document.getElementById('storagePostIts').textContent = boardPostIts.length;
+const totalMB = lsMB + idbMB;
+document.getElementById('storageTotal').textContent = totalMB < 1 ? `${(totalMB*1024).toFixed(1)} KB` : `${totalMB.toFixed(2)} MB`;
+try {
+if (navigator.storage && navigator.storage.estimate) {
+const estimate = await navigator.storage.estimate();
+const quotaMB = (estimate.quota || 0) / (1024 * 1024);
+const usageMB = (estimate.usage || 0) / (1024 * 1024);
+const freeMB = Math.max(0, quotaMB - usageMB);
+document.getElementById('storageQuota').textContent = quotaMB < 1024 ? `${quotaMB.toFixed(0)} MB` : `${(quotaMB/1024).toFixed(1)} GB`;
+document.getElementById('storageFree').textContent = freeMB < 1024 ? `${freeMB.toFixed(0)} MB` : `${(freeMB/1024).toFixed(1)} GB`;
+} else {
+document.getElementById('storageQuota').textContent = 'N/D';
+document.getElementById('storageFree').textContent = 'N/D';
+}
+} catch(e) {
+document.getElementById('storageQuota').textContent = 'N/D';
+document.getElementById('storageFree').textContent = 'N/D';
+}
+}
+// ==========================================
+// 🔊 SONIDO
+// ==========================================
+let audioContext = null;
+let tickAudioContext = null;
+let tickEnabled = localStorage.getItem('tickEnabled') === 'true';
+function reproducirAlarma() {
+try {
+if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
+const now = audioContext.currentTime;
+for (let i = 0; i < 3; i++) {
+const osc = audioContext.createOscillator();
+const gain = audioContext.createGain();
+osc.connect(gain); gain.connect(audioContext.destination);
+osc.frequency.value = 880; osc.type = 'sine';
+gain.gain.setValueAtTime(0.3, now + i * 0.4);
+gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.4 + 0.3);
+osc.start(now + i * 0.4); osc.stop(now + i * 0.4 + 0.3);
+}
+} catch(e) {}
+}
+function playTick() {
+if (!tickEnabled) return;
+try {
+if (!tickAudioContext) tickAudioContext = new (window.AudioContext || window.webkitAudioContext)();
+const now = tickAudioContext.currentTime;
+const osc = tickAudioContext.createOscillator();
+const gain = tickAudioContext.createGain();
+osc.connect(gain); gain.connect(tickAudioContext.destination);
+osc.frequency.value = 600; osc.type = 'sine';
+gain.gain.setValueAtTime(0.08, now);
+gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+osc.start(now); osc.stop(now + 0.05);
+} catch(e) {}
+}
+function probarSonido() { reproducirAlarma(); }
+function solicitarPermisoNotificaciones() {
+if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+}
+// ==========================================
+// 📺 PANEL FLOTANTE
+// ==========================================
+let floatActive = false;
+function getActiveCronometro() {
+const running = Object.values(cronometros).filter(c => c.estaCorriendo);
+if (running.length > 0) return running.sort((a, b) => b.id - a.id)[0];
+const all = Object.values(cronometros);
+if (all.length > 0) return all.sort((a, b) => b.id - a.id)[0];
+return null;
+}
+function drawFloatContent() {
+const content = document.getElementById('floatContent');
+const panel = document.getElementById('floatingPanel');
+const activeCrono = getActiveCronometro();
+if (!activeCrono) {
+content.innerHTML = '<div class="float-empty">No hay cronómetro activo</div>';
+panel.classList.remove('running');
+return;
+}
+let tiempo = activeCrono.tiempoAcumulado;
+if (activeCrono.estaCorriendo) tiempo += (Date.now() - activeCrono.ultimaActualizacion);
+const tiempoStr = formatearDuracionGlobal(tiempo);
+const estadoTexto = activeCrono.estaCorriendo ? '▶ CORRIENDO' : '⏸ DETENIDO';
+content.innerHTML = `
+<div class="float-name">${activeCrono.nombre}</div>
+<div class="float-company">🏢 ${activeCrono.empresa || 'Sin empresa'}</div>
+<div class="float-timer">${tiempoStr}</div>
+<div class="float-status">${estadoTexto}</div>
+`;
+if (activeCrono.estaCorriendo) panel.classList.add('running');
+else panel.classList.remove('running');
+}
+function toggleFloat() {
+floatActive = !floatActive;
+const panel = document.getElementById('floatingPanel');
+const btn = document.getElementById('floatBtn');
+if (floatActive) { panel.classList.add('visible'); btn.classList.add('active'); drawFloatContent(); }
+else { panel.classList.remove('visible'); btn.classList.remove('active'); }
+}
+// ==========================================
+// 📊 VARIABLES GLOBALES
+// ==========================================
+let cronometros = {}; let siguienteId = 0;
+let agendaItems = {}; let siguienteAgendaId = 0;
+let calendarDate = new Date();
+let currentPageTimers = 1; let currentPageAgenda = 1; let currentPageFiles = 1;
+const itemsPerPage = 10;
+let alarmasDisparadas = new Set();
+let pendingFiles = [];
+let boardPostIts = [];
+let siguientePostItId = 0;
+let selectedBoardColor = '#fff59d';
+let selectedPostItId = null;
+let currentDetailEventId = null;
+let currentTimerDetailId = null;
+// 🆕🆕🆕 PIZARRA - ZOOM Y TAMAÑOS
+let boardZoom = parseFloat(localStorage.getItem('boardZoom') || '1');
+const BOARD_CANVAS_W = 4000;
+const BOARD_CANVAS_H = 3000;
+const POSTIT_DEFAULT_W = 220;
+const POSTIT_DEFAULT_H = 180;
+const POSTIT_MIN_W = 140;
+const POSTIT_MIN_H = 120;
+const POSTIT_MAX_W = 700;
+const POSTIT_MAX_H = 900;
+// ==========================================
+// 🆕🆕🆕 ZOOM DE PIZARRA
+// ==========================================
+function applyZoom() {
+const canvas = document.getElementById('boardCanvas');
+if (!canvas) return;
+canvas.style.transform = `scale(${boardZoom})`;
+canvas.style.width = BOARD_CANVAS_W + 'px';
+canvas.style.height = BOARD_CANVAS_H + 'px';
+const pct = Math.round(boardZoom * 100);
+const zoomDisplay = document.getElementById('zoomDisplay');
+const zoomSlider = document.getElementById('zoomSlider');
+const zoomInfo = document.getElementById('boardZoomInfo');
+if (zoomDisplay) zoomDisplay.textContent = pct + '%';
+if (zoomSlider) zoomSlider.value = pct;
+if (zoomInfo) zoomInfo.textContent = pct + '%';
+localStorage.setItem('boardZoom', boardZoom);
+}
+function changeZoom(delta) {
+boardZoom = Math.max(0.2, Math.min(3.0, boardZoom + delta));
+boardZoom = Math.round(boardZoom * 100) / 100;
+applyZoom();
+}
+function setZoomFromSlider(val) {
+boardZoom = parseInt(val) / 100;
+applyZoom();
+}
+function resetZoom() {
+boardZoom = 1;
+applyZoom();
+const viewport = document.getElementById('boardViewport');
+if (viewport) {
+viewport.scrollLeft = 0;
+viewport.scrollTop = 0;
+}
+}
+function setupBoardZoomWheel() {
+const viewport = document.getElementById('boardViewport');
+if (!viewport) return;
+viewport.addEventListener('wheel', (e) => {
+if (e.ctrlKey) {
+e.preventDefault();
+const delta = e.deltaY > 0 ? -0.1 : 0.1;
+boardZoom = Math.max(0.2, Math.min(3.0, boardZoom + delta));
+boardZoom = Math.round(boardZoom * 100) / 100;
+applyZoom();
+}
+}, { passive: false });
+}
+// ==========================================
+// 🆕🆕🆕 PIZARRA - POST-IT MEJORADO CON IMÁGENES
+// ==========================================
+function selectBoardColor(el) {
+document.querySelectorAll('.board-zoom-controls .color-swatch').forEach(s => s.classList.remove('active'));
+el.classList.add('active');
+selectedBoardColor = el.dataset.color;
+if (selectedPostItId !== null) {
+const p = boardPostIts.find(p => p.id === selectedPostItId);
+if (p) { p.color = selectedBoardColor; renderBoard(); guardarTodo(); }
+}
+}
+function selectPostItColor(el) {
+document.querySelectorAll('#postitModal .color-swatch').forEach(s => s.classList.remove('active'));
+el.classList.add('active');
+selectedBoardColor = el.dataset.color;
+}
+function openPostItModal(postItId = null, prefillEventId = null) {
+const title = document.getElementById('postitModalTitle');
+const idInput = document.getElementById('postitId');
+const textInput = document.getElementById('postitText');
+const eventSelect = document.getElementById('postitEventSelect');
+const widthInput = document.getElementById('postitWidth');
+const heightInput = document.getElementById('postitHeight');
+eventSelect.innerHTML = '<option value="">-- Sin vincular --</option>';
+Object.values(agendaItems).sort((a,b) => new Date(b.fecha) - new Date(a.fecha)).forEach(item => {
+const opt = document.createElement('option');
+opt.value = item.id;
+opt.textContent = `${item.fecha} - ${item.empresa || 'Sin empresa'} - ${(item.detalle || '').substring(0,30)}`;
+eventSelect.appendChild(opt);
+});
+if (postItId !== null) {
+const p = boardPostIts.find(p => p.id === postItId);
+if (!p) return;
+title.textContent = '✏️ Editar Post-It';
+idInput.value = p.id;
+textInput.value = p.text;
+eventSelect.value = p.eventId || '';
+widthInput.value = p.width || POSTIT_DEFAULT_W;
+heightInput.value = p.height || POSTIT_DEFAULT_H;
+document.querySelectorAll('#postitModal .color-swatch').forEach(s => {
+s.classList.toggle('active', s.dataset.color === p.color);
+});
+selectedBoardColor = p.color;
+} else {
+title.textContent = '📌 Nuevo Post-It';
+idInput.value = '';
+textInput.value = '';
+eventSelect.value = prefillEventId || '';
+widthInput.value = POSTIT_DEFAULT_W;
+heightInput.value = POSTIT_DEFAULT_H;
+document.querySelectorAll('#postitModal .color-swatch').forEach(s => {
+s.classList.toggle('active', s.dataset.color === selectedBoardColor);
+});
+}
+document.getElementById('postitModal').classList.add('active');
+setTimeout(() => textInput.focus(), 100);
+}
+function savePostIt() {
+const idStr = document.getElementById('postitId').value;
+const text = document.getElementById('postitText').value.trim();
+const eventIdStr = document.getElementById('postitEventSelect').value;
+const eventId = eventIdStr ? parseInt(eventIdStr) : null;
+const width = Math.max(POSTIT_MIN_W, Math.min(POSTIT_MAX_W, parseInt(document.getElementById('postitWidth').value) || POSTIT_DEFAULT_W));
+const height = Math.max(POSTIT_MIN_H, Math.min(POSTIT_MAX_H, parseInt(document.getElementById('postitHeight').value) || POSTIT_DEFAULT_H));
+if (!text) { alert('⚠️ El Post-It no puede estar vacío'); return; }
+if (idStr) {
+const p = boardPostIts.find(p => p.id === parseInt(idStr));
+if (p) { p.text = text; p.color = selectedBoardColor; p.eventId = eventId; p.width = width; p.height = height; }
+} else {
+const viewport = document.getElementById('boardViewport');
+const rect = viewport.getBoundingClientRect();
+const newId = siguientePostItId++;
+const rotation = (Math.random() * 6 - 3).toFixed(1);
+const scrollLeft = viewport.scrollLeft / boardZoom;
+const scrollTop = viewport.scrollTop / boardZoom;
+const viewW = rect.width / boardZoom;
+const viewH = rect.height / boardZoom;
+boardPostIts.push({
+id: newId, text: text, color: selectedBoardColor,
+x: scrollLeft + 30 + Math.random() * Math.max(100, viewW - width - 60),
+y: scrollTop + 30 + Math.random() * Math.max(100, viewH - height - 60),
+width: width, height: height,
+rotation: rotation, eventId: eventId,
+images: [],
+createdAt: new Date().toISOString()
+});
+}
+closeModal('postitModal');
+renderBoard();
+guardarTodo();
+}
+function deletePostIt(id) {
+if (confirm('¿Eliminar este Post-It?')) {
+boardPostIts = boardPostIts.filter(p => p.id !== id);
+if (selectedPostItId === id) selectedPostItId = null;
+renderBoard();
+guardarTodo();
+}
+}
+function duplicatePostIt(id) {
+const p = boardPostIts.find(p => p.id === id);
+if (!p) return;
+const newId = siguientePostItId++;
+boardPostIts.push({
+...p,
+id: newId,
+x: p.x + 25,
+y: p.y + 25,
+rotation: (Math.random() * 6 - 3).toFixed(1),
+images: p.images ? JSON.parse(JSON.stringify(p.images)) : []
+});
+renderBoard();
+guardarTodo();
+}
+function renderBoard() {
+const canvas = document.getElementById('boardCanvas');
+if (!canvas) return;
+canvas.innerHTML = '';
+const countInfo = document.getElementById('boardCountInfo');
+if (countInfo) countInfo.textContent = boardPostIts.length;
+if (boardPostIts.length === 0) {
+canvas.innerHTML = '<div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); text-align:center; color:#8b6f47; font-size:1.5em; opacity:0.7;"><div style="font-size:3em;">📌</div><div>No hay Post-It</div><div style="font-size:0.7em; margin-top:10px;">Haz clic en "➕ Nuevo" para comenzar</div></div>';
+applyZoom();
+return;
+}
+boardPostIts.forEach(p => {
+const div = document.createElement('div');
+div.className = 'postit' + (selectedPostItId === p.id ? ' selected' : '');
+div.dataset.id = p.id;
+const w = p.width || POSTIT_DEFAULT_W;
+const h = p.height || POSTIT_DEFAULT_H;
+div.style.left = p.x + 'px';
+div.style.top = p.y + 'px';
+div.style.width = w + 'px';
+div.style.minHeight = h + 'px';
+div.style.background = p.color;
+div.style.setProperty('--rotation', p.rotation + 'deg');
+let eventLink = '';
+if (p.eventId && agendaItems[p.eventId]) {
+const ev = agendaItems[p.eventId];
+eventLink = `<div class="postit-event-link" onclick="event.stopPropagation(); showEventFromPostIt(${p.eventId})">📅 ${ev.fecha} - ${ev.empresa || 'Evento'}</div>`;
+} else if (p.eventId && !agendaItems[p.eventId]) {
+eventLink = `<div class="postit-event-link" style="opacity:0.5;">📅 Evento eliminado</div>`;
+}
+// 🆕🆕🆕 Imágenes dentro del post-it
+let imagesHtml = '';
+if (p.images && p.images.length > 0) {
+imagesHtml = '<div class="postit-images">';
+p.images.forEach((img, idx) => {
+imagesHtml += `
+<div class="postit-img-wrapper">
+<img class="postit-img-thumb" src="${img.data}" onclick="event.stopPropagation(); openImageModal('${img.data.replace(/'/g, "\\'")}')" title="Clic para ver en grande">
+<button class="postit-img-remove" onclick="event.stopPropagation(); removePostItImage(${p.id}, ${idx})" title="Eliminar imagen">×</button>
+</div>
+`;
+});
+imagesHtml += '</div>';
+} else {
+imagesHtml = '<div class="postit-paste-hint">📋 Ctrl+V para pegar imagen</div>';
+}
+div.innerHTML = `
+<div class="postit-actions">
+<button class="postit-action-btn" onclick="event.stopPropagation(); openPostItModal(${p.id})" title="Editar">✏️</button>
+<button class="postit-action-btn paste-btn" onclick="event.stopPropagation(); activatePasteMode(${p.id})" title="Pegar imagen (Ctrl+V)">📋</button>
+<button class="postit-action-btn" onclick="event.stopPropagation(); duplicatePostIt(${p.id})" title="Copiar">📋</button>
+<button class="postit-action-btn" onclick="event.stopPropagation(); deletePostIt(${p.id})" title="Eliminar">🗑️</button>
+</div>
+<textarea class="postit-text" onclick="event.stopPropagation()" ondblclick="this.focus()" oninput="updatePostItText(${p.id}, this.value)">${p.text}</textarea>
+${imagesHtml}
+${eventLink}
+<div class="postit-resize-handle" onmousedown="event.stopPropagation(); startResize(event, ${p.id})" ontouchstart="event.stopPropagation(); startResizeTouch(event, ${p.id})"></div>
+`;
+div.addEventListener('mousedown', (e) => {
+if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'BUTTON' || e.target.tagName === 'IMG' || e.target.classList.contains('postit-resize-handle') || e.target.classList.contains('postit-img-remove')) return;
+startDrag(e, div, p);
+});
+div.addEventListener('touchstart', (e) => {
+if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'BUTTON' || e.target.tagName === 'IMG' || e.target.classList.contains('postit-resize-handle') || e.target.classList.contains('postit-img-remove')) return;
+startDragTouch(e, div, p);
+}, { passive: false });
+div.addEventListener('click', (e) => {
+selectedPostItId = p.id;
+renderBoard();
+});
+canvas.appendChild(div);
+});
+applyZoom();
+}
+function updatePostItText(id, text) {
+const p = boardPostIts.find(p => p.id === id);
+if (p) { p.text = text; guardarTodo(); }
+}
+function activatePasteMode(id) {
+selectedPostItId = id;
+renderBoard();
+setTimeout(() => {
+const div = document.querySelector(`.postit[data-id="${id}"]`);
+if (div) {
+div.classList.add('paste-ready');
+const ta = div.querySelector('.postit-text');
+if (ta) ta.focus();
+}
+}, 50);
+}
+// 🆕🆕🆕 AGREGAR IMAGEN AL POST-IT (con persistencia)
+async function addImageToPostIt(postItId, file) {
+const p = boardPostIts.find(p => p.id === postItId);
+if (!p) return;
+if (!p.images) p.images = [];
+if (file.size > 5 * 1024 * 1024) {
+alert('⚠️ La imagen es demasiado grande (máx 5MB por imagen dentro del Post-It)');
+return;
+}
+try {
+const data = await fileToBase64(file);
+p.images.push({
+data: data,
+name: file.name || 'captura.png',
+size: file.size,
+addedAt: new Date().toISOString()
+});
+renderBoard();
+guardarTodo(); // 🔧 CLAVE: Guarda en localStorage para persistencia
+} catch(e) {
+console.error('Error agregando imagen:', e);
+alert('❌ Error al agregar la imagen');
+}
+}
+function removePostItImage(postItId, imgIndex) {
+const p = boardPostIts.find(p => p.id === postItId);
+if (!p || !p.images) return;
+if (confirm('¿Eliminar esta imagen del Post-It?')) {
+p.images.splice(imgIndex, 1);
+renderBoard();
+guardarTodo(); // 🔧 CLAVE: Guarda en localStorage
+}
+}
+function startResize(e, postItId) {
+e.preventDefault();
+const p = boardPostIts.find(p => p.id === postItId);
+if (!p) return;
+selectedPostItId = postItId;
+const startX = e.clientX;
+const startY = e.clientY;
+const startW = p.width || POSTIT_DEFAULT_W;
+const startH = p.height || POSTIT_DEFAULT_H;
+const div = document.querySelector(`.postit[data-id="${postItId}"]`);
+function onMove(ev) {
+const dx = (ev.clientX - startX) / boardZoom;
+const dy = (ev.clientY - startY) / boardZoom;
+p.width = Math.max(POSTIT_MIN_W, Math.min(POSTIT_MAX_W, startW + dx));
+p.height = Math.max(POSTIT_MIN_H, Math.min(POSTIT_MAX_H, startH + dy));
+if (div) {
+div.style.width = p.width + 'px';
+div.style.minHeight = p.height + 'px';
+}
+}
+function onUp() {
+document.removeEventListener('mousemove', onMove);
+document.removeEventListener('mouseup', onUp);
+guardarTodo();
+renderBoard();
+}
+document.addEventListener('mousemove', onMove);
+document.addEventListener('mouseup', onUp);
+}
+function startResizeTouch(e, postItId) {
+e.preventDefault();
+const p = boardPostIts.find(p => p.id === postItId);
+if (!p) return;
+selectedPostItId = postItId;
+const touch = e.touches[0];
+const startX = touch.clientX;
+const startY = touch.clientY;
+const startW = p.width || POSTIT_DEFAULT_W;
+const startH = p.height || POSTIT_DEFAULT_H;
+const div = document.querySelector(`.postit[data-id="${postItId}"]`);
+function onMove(ev) {
+const t = ev.touches[0];
+const dx = (t.clientX - startX) / boardZoom;
+const dy = (t.clientY - startY) / boardZoom;
+p.width = Math.max(POSTIT_MIN_W, Math.min(POSTIT_MAX_W, startW + dx));
+p.height = Math.max(POSTIT_MIN_H, Math.min(POSTIT_MAX_H, startH + dy));
+if (div) {
+div.style.width = p.width + 'px';
+div.style.minHeight = p.height + 'px';
+}
+}
+function onUp() {
+document.removeEventListener('touchmove', onMove);
+document.removeEventListener('touchend', onUp);
+guardarTodo();
+renderBoard();
+}
+document.addEventListener('touchmove', onMove, { passive: false });
+document.addEventListener('touchend', onUp);
+}
+function startDrag(e, div, postIt) {
+e.preventDefault();
+div.classList.add('dragging');
+selectedPostItId = postIt.id;
+const startX = e.clientX;
+const startY = e.clientY;
+const origX = postIt.x;
+const origY = postIt.y;
+function onMove(ev) {
+const dx = (ev.clientX - startX) / boardZoom;
+const dy = (ev.clientY - startY) / boardZoom;
+postIt.x = Math.max(0, origX + dx);
+postIt.y = Math.max(0, origY + dy);
+div.style.left = postIt.x + 'px';
+div.style.top = postIt.y + 'px';
+}
+function onUp() {
+div.classList.remove('dragging');
+document.removeEventListener('mousemove', onMove);
+document.removeEventListener('mouseup', onUp);
+guardarTodo();
+}
+document.addEventListener('mousemove', onMove);
+document.addEventListener('mouseup', onUp);
+}
+function startDragTouch(e, div, postIt) {
+e.preventDefault();
+div.classList.add('dragging');
+selectedPostItId = postIt.id;
+const touch = e.touches[0];
+const startX = touch.clientX;
+const startY = touch.clientY;
+const origX = postIt.x;
+const origY = postIt.y;
+function onMove(ev) {
+const t = ev.touches[0];
+const dx = (t.clientX - startX) / boardZoom;
+const dy = (t.clientY - startY) / boardZoom;
+postIt.x = Math.max(0, origX + dx);
+postIt.y = Math.max(0, origY + dy);
+div.style.left = postIt.x + 'px';
+div.style.top = postIt.y + 'px';
+}
+function onUp() {
+div.classList.remove('dragging');
+document.removeEventListener('touchmove', onMove);
+document.removeEventListener('touchend', onUp);
+guardarTodo();
+}
+document.addEventListener('touchmove', onMove, { passive: false });
+document.addEventListener('touchend', onUp);
+}
+function showEventFromPostIt(eventId) {
+const item = agendaItems[eventId];
+if (!item) { alert('El evento ya no existe'); return; }
+currentDetailEventId = eventId;
+verDetalleEvento(eventId);
+}
+function createPostItFromSelectedEvent() { openPostItModal(); }
+function createPostItFromDetailEvent() {
+if (currentDetailEventId !== null) {
+closeModal('eventDetailModal');
+openPostItModal(null, currentDetailEventId);
+}
+}
+function clearBoard() {
+if (boardPostIts.length === 0) return;
+if (confirm('¿Eliminar TODOS los Post-It?')) {
+boardPostIts = [];
+selectedPostItId = null;
+renderBoard();
+guardarTodo();
+}
+}
+function autoArrangeBoard() {
+if (boardPostIts.length === 0) return;
+const cols = Math.max(1, Math.floor(BOARD_CANVAS_W / 280));
+const padding = 40;
+boardPostIts.forEach((p, idx) => {
+const col = idx % cols;
+const row = Math.floor(idx / cols);
+p.x = padding + col * ((p.width || POSTIT_DEFAULT_W) + 30);
+p.y = padding + row * ((p.height || POSTIT_DEFAULT_H) + 30);
+p.rotation = (Math.random() * 4 - 2).toFixed(1);
+});
+renderBoard();
+guardarTodo();
+}
+// 🆕🆕🆕 PASTE GLOBAL EN LA PIZARRA
+function setupBoardPasteHandler() {
+document.addEventListener('paste', async (e) => {
+if (document.getElementById('boardView').classList.contains('hidden')) return;
+if (selectedPostItId === null) return;
+const items = e.clipboardData?.items;
+if (!items) return;
+const files = [];
+for (const item of items) {
+if (item.type.startsWith('image/')) {
+const file = item.getAsFile();
+if (file) files.push(file);
+}
+}
+if (files.length > 0) {
+e.preventDefault();
+for (const file of files) {
+await addImageToPostIt(selectedPostItId, file);
+}
+}
+});
+}
+// ==========================================
+// 🔁 RECURRENCIA
+// ==========================================
+function isOccurrence(event, dateStr) {
+const eventDate = new Date(event.fecha + 'T00:00:00');
+const targetDate = new Date(dateStr + 'T00:00:00');
+if (targetDate < eventDate) return false;
+if (!event.recurrencia || event.recurrencia === 'ninguna') return event.fecha === dateStr;
+if (event.recurrencia === 'diaria') return true;
+if (event.recurrencia === 'semanal') return eventDate.getDay() === targetDate.getDay();
+if (event.recurrencia === 'mensual') return eventDate.getDate() === targetDate.getDate();
+return false;
+}
+// ==========================================
+// 🎛️ NAVEGACIÓN
+// ==========================================
+function showView(view, btnElement) {
+document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+btnElement.classList.add('active');
+['timersView', 'agendaView', 'boardView', 'filesView', 'calendarView', 'dashboardView', 'configView'].forEach(v => document.getElementById(v).classList.add('hidden'));
+document.getElementById(view + 'View').classList.remove('hidden');
+if (view === 'timers') renderTimers();
+if (view === 'agenda') { renderAgenda(); verificarYMostrarAlertaIngreso(); }
+if (view === 'board') { renderBoard(); applyZoom(); }
+if (view === 'files') renderFiles();
+if (view === 'calendar') renderCalendar();
+if (view === 'dashboard') updateDashboard();
+if (view === 'config') { renderConfigPage(); }
+}
+function closeModal(modalId) { document.getElementById(modalId).classList.remove('active'); }
+// ==========================================
+// 🚨 ALERTAS
+// ==========================================
+function verificarYMostrarAlertaIngreso() {
+if (!document.getElementById('toggleAlertPopup').checked) return;
+const ahora = new Date();
+const hoyStr = ahora.toISOString().split('T')[0];
+const horaActual = String(ahora.getHours()).padStart(2,'0') + ':' + String(ahora.getMinutes()).padStart(2,'0');
+let eventosAlerta = [];
+Object.values(agendaItems).forEach(item => {
+if (item.estado === 'terminado') return;
+let esHoy = (item.recurrencia && item.recurrencia !== 'ninguna') ? isOccurrence(item, hoyStr) : (item.fecha === hoyStr);
+if (esHoy && item.horaInicio && horaActual >= item.horaInicio) eventosAlerta.push(item);
+});
+if (eventosAlerta.length > 0) {
+let html = '<p style="margin-bottom:15px; color:var(--text-light);">⚠️ Tienes eventos pendientes:</p>';
+eventosAlerta.forEach(item => {
+html += `<div class="alert-item"><strong>🏢 ${item.empresa || 'Sin empresa'}</strong><br><small>${item.detalle || 'Sin detalle'}</small><br><small style="color:var(--danger);">⏰ ${item.horaInicio} - ${item.horaFin || '??:??'}</small></div>`;
+});
+document.getElementById('alertModalBody').innerHTML = html;
+document.getElementById('alertModal').classList.add('active');
+}
+}
+function verificarAlarmas() {
+const ahora = new Date();
+const hoyStr = ahora.toISOString().split('T')[0];
+const horaActual = String(ahora.getHours()).padStart(2,'0') + ':' + String(ahora.getMinutes()).padStart(2,'0');
+Object.values(agendaItems).forEach(item => {
+if (item.estado === 'terminado') { if(item.fila) item.fila.classList.remove('alarm-active'); return; }
+let esHoy = (item.recurrencia && item.recurrencia !== 'ninguna') ? isOccurrence(item, hoyStr) : (item.fecha === hoyStr);
+if (esHoy && item.horaInicio) {
+const dentroDeRango = horaActual >= item.horaInicio && (!item.horaFin || horaActual <= item.horaFin);
+if (dentroDeRango) {
+if(item.fila) item.fila.classList.add('alarm-active');
+const claveAlarma = `${item.id}-${hoyStr}-${item.horaInicio}`;
+if (!alarmasDisparadas.has(claveAlarma)) {
+alarmasDisparadas.add(claveAlarma);
+reproducirAlarma();
+if ('Notification' in window && Notification.permission === 'granted') {
+new Notification(`🔔 Alarma: ${item.empresa || 'Evento'}`, { body: item.detalle || 'Revisa tu agenda' });
+}
+}
+} else { if(item.fila) item.fila.classList.remove('alarm-active'); }
+} else { if(item.fila) item.fila.classList.remove('alarm-active'); }
+});
+}
+// ==========================================
+// 📅 AGENDA
+// ==========================================
+class AgendaItem {
+constructor(id, data = {}) {
+this.id = id; this.fecha = data.fecha || new Date().toISOString().split('T')[0];
+this.empresa = data.empresa || ''; this.detalle = data.detalle || '';
+this.horaInicio = data.horaInicio || ''; this.horaFin = data.horaFin || '';
+this.estado = data.estado || 'pendiente'; this.recurrencia = data.recurrencia || 'ninguna';
+this.fila = this.crearFila();
+}
+crearFila() {
+const tr = document.createElement('tr'); tr.className = 'agenda-row'; tr.dataset.id = this.id;
+const estadoClass = `status-${this.estado}`;
+const alarma = (this.horaInicio && this.horaFin) ? `${this.horaInicio} - ${this.horaFin}` : 'N/A';
+const recBadge = this.recurrencia !== 'ninguna' ? `<span class="recurrence-badge">🔁 ${this.recurrencia}</span>` : '';
+const postItsCount = boardPostIts.filter(p => p.eventId === this.id).length;
+const postItBadge = postItsCount > 0 ? `<span title="${postItsCount} Post-It(s)">📌${postItsCount}</span>` : '';
+tr.innerHTML = `
+<td>${this.fecha} ${recBadge}</td>
+<td><span class="company-badge" style="background:${getCompanyColor(this.empresa)}">${this.empresa || 'N/A'}</span></td>
+<td>${this.detalle || 'Sin detalle'}</td>
+<td style="white-space:nowrap;">⏰ ${alarma}</td>
+<td><select class="status-select ${estadoClass}" onchange="actualizarEstadoAgenda(${this.id}, this.value)">
+<option value="pendiente" ${this.estado==='pendiente'?'selected':''}>🟠 Pendiente</option>
+<option value="desarrollo" ${this.estado==='desarrollo'?'selected':''}>🔵 Desarrollo</option>
+<option value="terminado" ${this.estado==='terminado'?'selected':''}>🟢 Terminado</option>
+</select></td>
+<td>${postItBadge}</td>
+<td>
+<button class="btn btn-icon btn-edit" onclick="editarAgendaItem(${this.id})">✏️</button>
+<button class="btn btn-icon" style="background:#ffc107; color:#000;" onclick="createPostItFromEvent(${this.id})" title="Crear Post-It">📌</button>
+<button class="btn btn-icon btn-close" onclick="eliminarAgendaItem(${this.id})">❌</button>
+</td>`;
+return tr;
+}
+}
+function createPostItFromEvent(eventId) { openPostItModal(null, eventId); }
+async function renderAgenda() {
+let items = Object.values(agendaItems).sort((a, b) => new Date(b.fecha) - new Date(a.fecha) || b.id - a.id);
+const empF = document.getElementById('filterAgendaEmpresa').value;
+const estF = document.getElementById('filterAgendaEstado').value;
+const txtF = document.getElementById('filterAgendaTexto').value.toLowerCase();
+items = items.filter(i => {
+const mEmp = empF === 'all' || i.empresa === empF;
+const mEst = estF === 'all' || i.estado === estF;
+const mTxt = !txtF || i.empresa.toLowerCase().includes(txtF) || i.detalle.toLowerCase().includes(txtF);
+return mEmp && mEst && mTxt;
+});
+const totalPages = Math.ceil(items.length / itemsPerPage) || 1;
+if (currentPageAgenda > totalPages) currentPageAgenda = totalPages;
+const paginated = items.slice((currentPageAgenda - 1) * itemsPerPage, currentPageAgenda * itemsPerPage);
+const tbody = document.getElementById('agendaBody'); tbody.innerHTML = '';
+if (paginated.length === 0) tbody.innerHTML = '<tr class="empty-state"><td colspan="7">No hay eventos.</td></tr>';
+else paginated.forEach(i => { i.fila = i.crearFila(); tbody.appendChild(i.fila); });
+renderPaginationControls('paginationAgenda', currentPageAgenda, totalPages, (p) => { currentPageAgenda = p; renderAgenda(); });
+}
+document.getElementById('addAgendaBtn').addEventListener('click', () => {
+document.getElementById('agendaModalTitle').textContent = '📅 Nuevo Evento';
+document.getElementById('agendaId').value = '';
+document.getElementById('agendaFecha').value = new Date().toISOString().split('T')[0];
+['agendaEmpresa','agendaDetalle','agendaHoraInicio','agendaHoraFin'].forEach(id => document.getElementById(id).value = '');
+document.getElementById('agendaEstado').value = 'pendiente';
+document.getElementById('agendaRecurrencia').value = 'ninguna';
+document.getElementById('agendaFileInput').value = '';
+pendingFiles = [];
+renderFilePreview();
+document.getElementById('agendaModal').classList.add('active');
+});
+async function editarAgendaItem(id) {
+const i = agendaItems[id]; if(!i) return;
+document.getElementById('agendaModalTitle').textContent = '✏️ Editar Evento';
+document.getElementById('agendaId').value = i.id;
+document.getElementById('agendaFecha').value = i.fecha;
+document.getElementById('agendaEmpresa').value = i.empresa;
+document.getElementById('agendaDetalle').value = i.detalle;
+document.getElementById('agendaHoraInicio').value = i.horaInicio;
+document.getElementById('agendaHoraFin').value = i.horaFin;
+document.getElementById('agendaEstado').value = i.estado;
+document.getElementById('agendaRecurrencia').value = i.recurrencia || 'ninguna';
+document.getElementById('agendaFileInput').value = '';
+pendingFiles = [];
+try {
+const existingFiles = await getFilesByEventId(i.id);
+for (const file of existingFiles) {
+pendingFiles.push({ id: file.id, name: file.name, size: file.size, type: file.type, data: file.data, existing: true });
+}
+} catch(e) {}
+renderFilePreview();
+document.getElementById('agendaModal').classList.add('active');
+}
+async function guardarAgendaItem() {
+const idStr = document.getElementById('agendaId').value;
+const data = {
+fecha: document.getElementById('agendaFecha').value,
+empresa: document.getElementById('agendaEmpresa').value.trim(),
+detalle: document.getElementById('agendaDetalle').value.trim(),
+horaInicio: document.getElementById('agendaHoraInicio').value,
+horaFin: document.getElementById('agendaHoraFin').value,
+estado: document.getElementById('agendaEstado').value,
+recurrencia: document.getElementById('agendaRecurrencia').value
+};
+registerCompanyAndJob(data.empresa, '');
+let savedId;
+if (idStr) { savedId = parseInt(idStr); agendaItems[savedId] = new AgendaItem(savedId, data); }
+else { savedId = siguienteAgendaId++; agendaItems[savedId] = new AgendaItem(savedId, data); }
+const fileIds = [];
+for (const file of pendingFiles) {
+if (!file.existing) {
+try {
+const fileId = await addFileToDB({ eventId: savedId, name: file.name, size: file.size, type: file.type, mimeType: file.mimeType, data: file.data, uploadDate: new Date().toISOString() });
+fileIds.push(fileId);
+} catch(e) {}
+} else { fileIds.push(file.id); }
+}
+agendaItems[savedId].fileIds = fileIds;
+guardarTodo(); closeModal('agendaModal'); renderAgenda();
+}
+function actualizarEstadoAgenda(id, val) {
+agendaItems[id].estado = val;
+agendaItems[id].fila = agendaItems[id].crearFila();
+guardarTodo(); renderAgenda();
+if(val === 'terminado') agendaItems[id].fila.classList.remove('alarm-active');
+}
+async function eliminarAgendaItem(id) {
+if (confirm('¿Eliminar evento? Los archivos y Post-It vinculados se desvincularán.')) {
+try { await deleteFilesByEventId(id); } catch(e) {}
+boardPostIts.forEach(p => { if (p.eventId === id) p.eventId = null; });
+delete agendaItems[id]; guardarTodo(); renderAgenda(); renderBoard();
+}
+}
+document.getElementById('filterAgendaEmpresa').addEventListener('change', () => { currentPageAgenda = 1; renderAgenda(); });
+document.getElementById('filterAgendaEstado').addEventListener('change', () => { currentPageAgenda = 1; renderAgenda(); });
+document.getElementById('filterAgendaTexto').addEventListener('input', () => { currentPageAgenda = 1; renderAgenda(); });
+// ==========================================
+// 📎 ARCHIVOS ADJUNTOS
+// ==========================================
+function renderFilePreview() {
+const list = document.getElementById('filePreviewList');
+list.innerHTML = '';
+if (pendingFiles.length === 0) {
+list.innerHTML = '<p style="color:var(--text-light); text-align:center; padding:10px;">No hay archivos</p>';
+return;
+}
+pendingFiles.forEach((file, index) => {
+const item = document.createElement('div');
+item.className = 'file-preview-item';
+const isImage = file.type.startsWith('image/') || file.mimeType?.startsWith('image/');
+const icon = getFileIcon(file.type || file.mimeType);
+if (isImage && file.data) {
+item.innerHTML = `<img src="${file.data}" alt="${file.name}"><div class="file-info"><div class="file-name">${file.name}</div><div class="file-size">${formatFileSize(file.size)}</div></div><button class="btn-remove" onclick="removePendingFile(${index})">🗑️</button>`;
+} else {
+item.innerHTML = `<div class="file-icon">${icon}</div><div class="file-info"><div class="file-name">${file.name}</div><div class="file-size">${formatFileSize(file.size)}</div></div><button class="btn-remove" onclick="removePendingFile(${index})">🗑️</button>`;
+}
+list.appendChild(item);
+});
+}
+function removePendingFile(index) { pendingFiles.splice(index, 1); renderFilePreview(); }
+function getFileIcon(mimeType) {
+if (!mimeType) return '📄';
+if (mimeType.startsWith('image/')) return '🖼️';
+if (mimeType === 'application/pdf') return '📄';
+if (mimeType.includes('excel') || mimeType.includes('spreadsheet')) return '📊';
+if (mimeType.includes('word') || mimeType.includes('document')) return '📝';
+return '📦';
+}
+function formatFileSize(bytes) {
+if (bytes < 1024) return bytes + ' B';
+if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+}
+function fileToBase64(file) {
+return new Promise((resolve, reject) => {
+const reader = new FileReader();
+reader.onload = () => resolve(reader.result);
+reader.onerror = reject;
+reader.readAsDataURL(file);
+});
+}
+async function handleFiles(files) {
+for (const file of files) {
+if (file.size > 50 * 1024 * 1024) { alert(`⚠️ "${file.name}" es demasiado grande (máx 50MB)`); continue; }
+try {
+const data = await fileToBase64(file);
+pendingFiles.push({ name: file.name, size: file.size, type: file.type, mimeType: file.type, data: data, existing: false });
+} catch(e) {}
+}
+renderFilePreview();
+}
+document.getElementById('agendaFileInput').addEventListener('change', (e) => { handleFiles(e.target.files); e.target.value = ''; });
+const pasteZone = document.getElementById('pasteZone');
+pasteZone.addEventListener('click', () => pasteZone.focus());
+pasteZone.addEventListener('paste', async (e) => {
+const items = e.clipboardData?.items;
+if (!items) return;
+const files = [];
+for (const item of items) {
+if (item.type.startsWith('image/')) { const file = item.getAsFile(); if (file) files.push(file); }
+}
+if (files.length > 0) { e.preventDefault(); await handleFiles(files); }
+});
+pasteZone.addEventListener('dragover', (e) => { e.preventDefault(); pasteZone.classList.add('dragover'); });
+pasteZone.addEventListener('dragleave', () => pasteZone.classList.remove('dragover'));
+pasteZone.addEventListener('drop', async (e) => {
+e.preventDefault(); pasteZone.classList.remove('dragover');
+if (e.dataTransfer.files.length > 0) await handleFiles(e.dataTransfer.files);
+});
+// ==========================================
+// 📁 VISTA ARCHIVOS
+// ==========================================
+async function renderFiles() {
+const allFiles = await getAllFilesFromDB();
+const typeF = document.getElementById('filterFileType').value;
+const txtF = document.getElementById('filterFileText').value.toLowerCase();
+const eventF = document.getElementById('filterFileEvent').value;
+const eventSel = document.getElementById('filterFileEvent');
+const currentEventVal = eventSel.value;
+eventSel.innerHTML = '<option value="all">📅 Todos los Eventos</option>';
+Object.values(agendaItems).forEach(item => {
+const opt = document.createElement('option');
+opt.value = item.id;
+opt.textContent = `${item.fecha} - ${item.empresa || 'Sin empresa'}`;
+eventSel.appendChild(opt);
+});
+eventSel.value = Object.values(agendaItems).some(i => i.id.toString() === currentEventVal) ? currentEventVal : 'all';
+let filtered = allFiles.filter(f => {
+const mType = typeF === 'all' || matchFileType(f.mimeType || f.type, typeF);
+const mTxt = !txtF || f.name.toLowerCase().includes(txtF);
+const mEvent = eventF === 'all' || f.eventId.toString() === eventF;
+return mType && mTxt && mEvent;
+});
+document.getElementById('statTotalFiles').textContent = allFiles.length;
+const totalSize = allFiles.reduce((sum, f) => sum + (f.size || 0), 0);
+document.getElementById('statTotalSize').textContent = formatFileSize(totalSize);
+document.getElementById('statImages').textContent = allFiles.filter(f => (f.mimeType || f.type || '').startsWith('image/')).length;
+document.getElementById('statDocs').textContent = allFiles.filter(f => {
+const mt = f.mimeType || f.type || '';
+return mt.includes('pdf') || mt.includes('excel') || mt.includes('word') || mt.includes('spreadsheet') || mt.includes('document');
+}).length;
+const totalPages = Math.ceil(filtered.length / itemsPerPage) || 1;
+if (currentPageFiles > totalPages) currentPageFiles = totalPages;
+const paginated = filtered.slice((currentPageFiles - 1) * itemsPerPage, currentPageFiles * itemsPerPage);
+const tbody = document.getElementById('filesBody');
+tbody.innerHTML = '';
+if (paginated.length === 0) tbody.innerHTML = '<tr class="empty-state"><td colspan="7">No hay archivos.</td></tr>';
+else {
+for (const file of paginated) {
+const tr = document.createElement('tr');
+tr.className = 'file-row';
+const isImage = (file.mimeType || file.type || '').startsWith('image/');
+const icon = getFileIcon(file.mimeType || file.type);
+const event = agendaItems[file.eventId];
+const eventText = event ? `${event.fecha} - ${event.empresa || 'N/A'}` : 'Evento eliminado';
+let viewCell = '';
+if (isImage) viewCell = `<img class="file-thumb" src="${file.data}" onclick="openImageModal('${file.data.replace(/'/g, "\\'")}')" alt="${file.name}">`;
+else viewCell = `<span class="file-type-icon">${icon}</span>`;
+tr.innerHTML = `<td>${viewCell}</td>
+<td><strong>${file.name}</strong></td>
+<td>${file.mimeType || file.type || 'N/A'}</td>
+<td class="file-size-text">${formatFileSize(file.size)}</td>
+<td>${eventText}</td>
+<td>${new Date(file.uploadDate).toLocaleString('es-ES')}</td>
+<td><button class="btn-download" onclick="downloadFile(${file.id})">⬇️</button>
+<button class="btn-del" onclick="deleteFile(${file.id})">🗑️</button></td>`;
+tbody.appendChild(tr);
+}
+}
+renderPaginationControls('paginationFiles', currentPageFiles, totalPages, (p) => { currentPageFiles = p; renderFiles(); });
+}
+function matchFileType(mimeType, filter) {
+if (!mimeType) return filter === 'other';
+if (filter === 'image') return mimeType.startsWith('image/');
+if (filter === 'pdf') return mimeType === 'application/pdf';
+if (filter === 'excel') return mimeType.includes('excel') || mimeType.includes('spreadsheet');
+if (filter === 'word') return mimeType.includes('word') || mimeType.includes('document');
+if (filter === 'other') return !mimeType.startsWith('image/') && mimeType !== 'application/pdf' && !mimeType.includes('excel') && !mimeType.includes('word');
+return false;
+}
+async function downloadFile(id) {
+try {
+const file = await getFileFromDB(id);
+if (!file) return;
+const link = document.createElement('a');
+link.href = file.data;
+link.download = file.name;
+link.click();
+} catch(e) { alert('❌ Error al descargar'); }
+}
+async function deleteFile(id) {
+if (confirm('¿Eliminar este archivo?')) {
+try { await deleteFileFromDB(id); renderFiles(); } catch(e) {}
+}
+}
+function openImageModal(src) {
+document.getElementById('imageModalImg').src = src;
+document.getElementById('imageModal').classList.add('active');
+}
+function closeImageModal() { document.getElementById('imageModal').classList.remove('active'); }
+document.getElementById('filterFileType').addEventListener('change', () => { currentPageFiles = 1; renderFiles(); });
+document.getElementById('filterFileText').addEventListener('input', () => { currentPageFiles = 1; renderFiles(); });
+document.getElementById('filterFileEvent').addEventListener('change', () => { currentPageFiles = 1; renderFiles(); });
+// ==========================================
+// 📆 CALENDARIO
+// ==========================================
+function renderCalendar() {
+const year = calendarDate.getFullYear(); const month = calendarDate.getMonth();
+const months = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+document.getElementById('calendarTitle').textContent = `${months[month]} ${year}`;
+const grid = document.getElementById('calendarGrid'); if(!grid) return; grid.innerHTML = '';
+['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'].forEach(d => { const div = document.createElement('div'); div.className = 'cal-day-header'; div.textContent = d; grid.appendChild(div); });
+const empF = document.getElementById('calFilterEmpresa').value; const estF = document.getElementById('calFilterEstado').value;
+const baseEvents = Object.values(agendaItems).filter(i => (empF === 'all' || i.empresa === empF) && (estF === 'all' || i.estado === estF));
+const firstDay = new Date(year, month, 1).getDay(); const daysInMonth = new Date(year, month + 1, 0).getDate();
+const daysInPrevMonth = new Date(year, month, 0).getDate(); const todayStr = new Date().toISOString().split('T')[0];
+for (let i = firstDay - 1; i >= 0; i--) grid.appendChild(createCalDay(daysInPrevMonth - i, true));
+for (let d = 1; d <= daysInMonth; d++) {
+const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+const dayEvents = baseEvents.filter(e => isOccurrence(e, dateStr));
+grid.appendChild(createCalDay(d, false, dateStr === todayStr, dayEvents));
+}
+const totalCells = grid.children.length;
+for (let i = 1; i <= (42 - totalCells); i++) grid.appendChild(createCalDay(i, true));
+}
+function createCalDay(day, isOther, isToday = false, events = []) {
+const div = document.createElement('div'); div.className = `cal-day ${isOther ? 'other-month' : ''} ${isToday ? 'today' : ''}`;
+let html = `<div class="cal-date">${day}</div>`;
+events.forEach(e => {
+const color = e.estado === 'terminado' ? 'var(--success)' : (e.estado === 'desarrollo' ? 'var(--primary)' : 'var(--warning)');
+html += `<div class="cal-event" style="background:${color}" onclick="verDetalleEvento(${e.id})">${e.empresa || 'Evento'}</div>`;
+});
+div.innerHTML = html; return div;
+}
+async function verDetalleEvento(id) {
+const item = agendaItems[id]; if(!item) return;
+currentDetailEventId = id;
+const estadoTexto = item.estado === 'pendiente' ? '🟠 Pendiente' : (item.estado === 'desarrollo' ? '🔵 Desarrollo' : '🟢 Terminado');
+const recTexto = item.recurrencia !== 'ninguna' ? `🔁 ${item.recurrencia}` : 'No se repite';
+const postItsCount = boardPostIts.filter(p => p.eventId === id).length;
+let filesHtml = '<p style="color:var(--text-light);">Sin archivos</p>';
+try {
+const files = await getFilesByEventId(id);
+if (files.length > 0) {
+filesHtml = '<div style="margin-top:10px;">';
+for (const file of files) {
+const isImage = (file.mimeType || file.type || '').startsWith('image/');
+const icon = getFileIcon(file.mimeType || file.type);
+if (isImage) {
+filesHtml += `<div style="display:flex;align-items:center;gap:10px;padding:8px;background:var(--bg);border-radius:6px;margin-bottom:6px;">
+<img src="${file.data}" style="width:50px;height:50px;object-fit:cover;border-radius:4px;cursor:pointer;" onclick="openImageModal('${file.data.replace(/'/g, "\\'")}')">
+<div style="flex:1;"><strong>${file.name}</strong><br><small>${formatFileSize(file.size)}</small></div>
+<button class="btn-download" onclick="downloadFile(${file.id})">⬇️</button>
+</div>`;
+} else {
+filesHtml += `<div style="display:flex;align-items:center;gap:10px;padding:8px;background:var(--bg);border-radius:6px;margin-bottom:6px;">
+<span style="font-size:2em;">${icon}</span>
+<div style="flex:1;"><strong>${file.name}</strong><br><small>${formatFileSize(file.size)}</small></div>
+<button class="btn-download" onclick="downloadFile(${file.id})">⬇️</button>
+</div>`;
+}
+}
+filesHtml += '</div>';
+}
+} catch(e) {}
+document.getElementById('detailEventBody').innerHTML = `
+<div class="detail-item"><strong>📅 FECHA</strong><span>${item.fecha}</span></div>
+<div class="detail-item"><strong>🔁 RECURRENCIA</strong><span>${recTexto}</span></div>
+<div class="detail-item"><strong>🏢 EMPRESA</strong><span>${item.empresa || 'N/A'}</span></div>
+<div class="detail-item"><strong>📝 DETALLE</strong><span class="detail-value">${item.detalle || 'N/A'}</span></div>
+<div class="detail-item"><strong>⏰ ALARMA</strong><span>${item.horaInicio || '??:??'} - ${item.horaFin || '??:??'}</span></div>
+<div class="detail-item"><strong>📌 ESTADO</strong><span>${estadoTexto}</span></div>
+<div class="detail-item"><strong>📌 POST-IT</strong><span>${postItsCount}</span></div>
+<div class="detail-item"><strong>📎 ARCHIVOS</strong>${filesHtml}</div>`;
+document.getElementById('eventDetailModal').classList.add('active');
+}
+function changeMonth(offset) { if (offset === 0) calendarDate = new Date(); else calendarDate.setMonth(calendarDate.getMonth() + offset); renderCalendar(); }
+// ==========================================
+// ⏱️ CRONÓMETROS
+// ==========================================
+function getFilteredTimers() {
+let items = Object.values(cronometros).sort((a, b) => b.id - a.id);
+const empF = document.getElementById('filterEmpresa').value;
+const tipoF = document.getElementById('filterTipo').value;
+const estF = document.getElementById('filterEstado').value;
+const txtF = document.getElementById('filterTrabajo').value.toLowerCase();
+const fechaIni = document.getElementById('filterFechaInicio').value;
+const fechaFin = document.getElementById('filterFechaFin').value;
+items = items.filter(c => {
+const mEmp = empF === 'all' || c.empresa === empF;
+const mTipo = tipoF === 'all' || c.tipo === tipoF;
+const mEst = estF === 'all' || (estF === 'activo' ? c.estaCorriendo : !c.estaCorriendo);
+const mTxt = !txtF || c.nombre.toLowerCase().includes(txtF) || c.detalle.toLowerCase().includes(txtF);
+let mFecha = true;
+if (fechaIni || fechaFin) {
+const fechaCrono = c.inicioOriginal ? c.inicioOriginal.toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
+if (fechaIni && fechaCrono < fechaIni) mFecha = false;
+if (fechaFin && fechaCrono > fechaFin) mFecha = false;
+}
+return mEmp && mTipo && mEst && mTxt && mFecha;
+});
+return items;
+}
+function clearDateFilter() {
+document.getElementById('filterFechaInicio').value = '';
+document.getElementById('filterFechaFin').value = '';
+currentPageTimers = 1;
+renderTimers();
+}
+class Cronometro {
+constructor(id, datos = {}) {
+this.id = id; this.nombre = datos.nombre || `Trabajo ${id + 1}`; this.empresa = datos.empresa || '';
+this.tipo = datos.tipo || ''; this.detalle = datos.detalle || ''; this.tiempoAcumulado = datos.tiempoAcumulado || 0;
+this.inicioOriginal = datos.inicioOriginal ? new Date(datos.inicioOriginal) : null;
+this.finOriginal = datos.finOriginal ? new Date(datos.finOriginal) : null;
+this.estaCorriendo = false; this.esManual = datos.esManual || false;
+this.intervalo = null; this.ultimaActualizacion = Date.now();
+this.customValues = datos.customValues || {};
+this.fila = this.crearFila(); this.actualizarVista();
+}
+crearFila() {
+const tr = document.createElement('tr');
+tr.className = `timer-row ${this.esManual ? 'manual-entry' : ''}`;
+tr.dataset.id = this.id;
+const tdControl = document.createElement('td');
+tdControl.className = 'col-control';
+if (!this.esManual) {
+tdControl.innerHTML = `<button class="btn btn-icon btn-play" onclick="cronometros[${this.id}].iniciar()">▶</button><button class="btn btn-icon btn-stop" onclick="cronometros[${this.id}].detener()">⏸</button>`;
+} else {
+tdControl.innerHTML = '<span style="color:var(--text-light)">Fijo</span>';
+}
+tr.appendChild(tdControl);
+const tdNombre = document.createElement('td');
+tdNombre.className = 'col-trabajo';
+tdNombre.innerHTML = `<span class="editable-field" data-field="nombre" title="${this.nombre.replace(/"/g,'&quot;')}">${this.nombre}</span>`;
+tdNombre.querySelector('.editable-field').addEventListener('click', (e) => this.iniciarEdicion(e.currentTarget));
+tr.appendChild(tdNombre);
+const tdEmp = document.createElement('td');
+tdEmp.className = 'col-empresa';
+tdEmp.innerHTML = `<span class="company-badge editable-field" data-field="empresa" style="background:${getCompanyColor(this.empresa)}" title="${this.empresa.replace(/"/g,'&quot;')}">${this.empresa || 'N/A'}</span>`;
+tdEmp.querySelector('.editable-field').addEventListener('click', (e) => this.iniciarEdicion(e.currentTarget));
+tr.appendChild(tdEmp);
+const tdTipo = document.createElement('td');
+tdTipo.className = 'col-tipo';
+let tipoHtml = '<select class="custom-col-select" onchange="cronometros['+this.id+'].setTipo(this.value)">';
+tipoHtml += '<option value="">--</option>';
+configData.types.forEach(t => {
+tipoHtml += `<option value="${t}" ${this.tipo===t?'selected':''}>${t}</option>`;
+});
+tipoHtml += '</select>';
+tdTipo.innerHTML = tipoHtml;
+tr.appendChild(tdTipo);
+const fields = Object.keys(configData.customFields);
+fields.forEach(fieldName => {
+const td = document.createElement('td');
+td.className = 'col-custom';
+const opts = configData.customFields[fieldName];
+const val = this.customValues?.[fieldName] || '';
+let sel = `<select class="custom-col-select" onchange="cronometros[${this.id}].setCustomValue('${fieldName.replace(/'/g,"\\'")}', this.value)">`;
+sel += `<option value="">--</option>`;
+opts.forEach(o => { sel += `<option value="${o}" ${val===o?'selected':''}>${o}</option>`; });
+sel += '</select>';
+td.innerHTML = sel;
+tr.appendChild(td);
+});
+const tdDetalle = document.createElement('td');
+tdDetalle.className = 'col-detalle';
+const detalleCorto = this.detalle ? (this.detalle.length > 50 ? this.detalle.substring(0,50) + '...' : this.detalle) : 'Sin detalle';
+tdDetalle.innerHTML = `<span class="editable-field" data-field="detalle" title="${(this.detalle || 'Sin detalle').replace(/"/g,'&quot;')}" style="max-width:280px;">${detalleCorto}</span>`;
+tdDetalle.querySelector('.editable-field').addEventListener('click', (e) => this.iniciarEdicion(e.currentTarget));
+tr.appendChild(tdDetalle);
+const tdTiempo = document.createElement('td');
+tdTiempo.className = 'col-tiempo';
+tdTiempo.innerHTML = `<div class="timer-display-inline">00:00:00</div><div class="time-info-inline">Inicio: <span class="txt-inicio">--:--</span></div>`;
+tr.appendChild(tdTiempo);
+const tdAcciones = document.createElement('td');
+tdAcciones.className = 'col-acciones';
+tdAcciones.innerHTML = `
+<button class="btn btn-view" onclick="verDetalleCronometro(${this.id})" title="Ver detalle">👁️</button>
+<button class="btn btn-copy" onclick="copiarCronometro(${this.id})" title="Copiar">📋</button>
+<button class="btn btn-print" onclick="imprimirCronometro(${this.id})" title="Imprimir">🖨️</button>
+<button class="btn btn-icon btn-reset" onclick="cronometros[${this.id}].reiniciar()">🔄</button>
+<button class="btn btn-icon btn-close" onclick="cronometros[${this.id}].cerrar()">❌</button>
+`;
+tr.appendChild(tdAcciones);
+return tr;
+}
+setTipo(val) { this.tipo = val; guardarTodo(); }
+setCustomValue(fieldName, val) {
+if (!this.customValues) this.customValues = {};
+this.customValues[fieldName] = val;
+guardarTodo();
+}
+iniciarEdicion(el) {
+if (el.querySelector('input')) return;
+const campo = el.dataset.field, valor = this[campo] || '';
+el.innerHTML = `<input type="text" class="edit-input" value="${valor.replace(/"/g,'&quot;')}">`;
+const inp = el.querySelector('input'); inp.focus(); inp.select();
+const guardar = () => {
+this[campo] = inp.value.trim();
+if (campo === 'empresa') { el.textContent = this.empresa || 'N/A'; el.style.background = getCompanyColor(this.empresa); }
+else if (campo === 'detalle') {
+const txt = this.detalle || 'Sin detalle';
+el.textContent = txt.length > 50 ? txt.substring(0,50) + '...' : txt;
+el.title = txt;
+}
+else { el.textContent = this[campo] || 'N/A'; }
+if (campo === 'empresa' || campo === 'nombre') registerCompanyAndJob(this.empresa, this.nombre);
+guardarTodo(); renderTimers();
+};
+inp.addEventListener('blur', guardar);
+inp.addEventListener('keydown', e => { if(e.key==='Enter') inp.blur(); if(e.key==='Escape'){ inp.value=valor; inp.blur(); } });
+}
+iniciar() { if(this.estaCorriendo) return; this.estaCorriendo = true; if(!this.inicioOriginal) this.inicioOriginal = new Date(); this.finOriginal = null; this.ultimaActualizacion = Date.now(); this.intervalo = setInterval(() => this.actualizar(), 1000); this.fila.classList.add('running'); guardarTodo(); renderTimers(); }
+detener() { if(!this.estaCorriendo) return; this.estaCorriendo = false; clearInterval(this.intervalo); this.tiempoAcumulado += Date.now() - this.ultimaActualizacion; this.ultimaActualizacion = Date.now(); this.finOriginal = new Date(); this.fila.classList.remove('running'); guardarTodo(); renderTimers(); }
+reiniciar() { this.detener(); this.tiempoAcumulado = 0; this.inicioOriginal = null; this.finOriginal = null; this.ultimaActualizacion = Date.now(); this.actualizarVista(); guardarTodo(); renderTimers(); }
+cerrar() { this.detener(); delete cronometros[this.id]; guardarTodo(); renderTimers(); }
+actualizar() { const act = this.tiempoAcumulado + (Date.now() - this.ultimaActualizacion); const d = this.fila.querySelector('.timer-display-inline'); if(d) d.textContent = this.formatearDuracion(act); }
+actualizarVista() { const d = this.fila.querySelector('.timer-display-inline'); if(d) d.textContent = this.formatearDuracion(this.tiempoAcumulado); const i = this.fila.querySelector('.txt-inicio'); if(i) i.textContent = this.inicioOriginal ? this.inicioOriginal.toLocaleString('es-ES',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '--:--'; }
+formatearDuracion(ms){ const s = Math.floor(ms/1000); return `${String(Math.floor(s/3600)).padStart(2,'0')}:${String(Math.floor((s%3600)/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; }
+}
+function renderTimersHeader() {
+const thead = document.getElementById('timersHead');
+let html = '<tr><th class="col-control">⏱️</th><th class="col-trabajo">📌 Trabajo</th><th class="col-empresa">🏢 Empresa</th><th class="col-tipo">📁 Tipo</th>';
+Object.keys(configData.customFields).forEach(f => {
+html += `<th class="col-custom">🧩 ${f}</th>`;
+});
+html += '<th class="col-detalle">📝 Detalle</th><th class="col-tiempo">⏳ Tiempo</th><th class="col-acciones">Acciones</th></tr>';
+thead.innerHTML = html;
+}
+function renderTimersFooter() {
+const tfoot = document.querySelector('#timersTable tfoot');
+const numCustom = Object.keys(configData.customFields).length;
+let html = '<tr>';
+html += `<td class="col-control" style="text-align:right; font-weight:bold;">⏱️</td>`;
+html += `<td colspan="${2 + numCustom + 1}" style="text-align:right; font-weight:bold; padding-right:20px;">Tiempo Total:</td>`;
+html += `<td class="col-tiempo" id="totalTimeFooter" style="color: var(--primary); font-size: 1.2em; font-weight:bold;">00:00:00</td>`;
+html += `<td class="col-acciones"></td>`;
+html += '</tr>';
+tfoot.innerHTML = html;
+}
+function renderTimers() {
+renderTimersHeader();
+renderTimersFooter();
+const items = getFilteredTimers();
+let totalMs = 0; items.forEach(c => { let t = c.tiempoAcumulado; if (c.estaCorriendo) t += (Date.now() - c.ultimaActualizacion); totalMs += t; });
+document.getElementById('totalTimeFooter').textContent = formatearDuracionGlobal(totalMs);
+const totalPages = Math.ceil(items.length / itemsPerPage) || 1;
+if (currentPageTimers > totalPages) currentPageTimers = totalPages;
+const paginated = items.slice((currentPageTimers - 1) * itemsPerPage, currentPageTimers * itemsPerPage);
+const tbody = document.getElementById('timersBody'); tbody.innerHTML = '';
+if (paginated.length === 0) {
+const cols = 8 + Object.keys(configData.customFields).length;
+tbody.innerHTML = `<tr class="empty-state"><td colspan="${cols}">No hay cronómetros.</td></tr>`;
+} else paginated.forEach(c => tbody.appendChild(c.fila));
+renderPaginationControls('paginationTimers', currentPageTimers, totalPages, (p) => { currentPageTimers = p; renderTimers(); });
+}
+function formatearDuracionGlobal(ms) { const s = Math.floor(ms / 1000); return `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
+setInterval(() => {
+document.querySelectorAll('.timer-row').forEach(row => { const c = cronometros[row.dataset.id]; if (c && c.estaCorriendo) { row.querySelector('.timer-display-inline').textContent = c.formatearDuracion(c.tiempoAcumulado + (Date.now() - c.ultimaActualizacion)); } });
+const hasActive = Object.values(cronometros).some(c => c.estaCorriendo);
+if (hasActive) playTick();
+if (!document.getElementById('timersView').classList.contains('hidden')) {
+const items = getFilteredTimers();
+let totalMs = 0; items.forEach(c => { let t = c.tiempoAcumulado; if (c.estaCorriendo) t += (Date.now() - c.ultimaActualizacion); totalMs += t; });
+document.getElementById('totalTimeFooter').textContent = formatearDuracionGlobal(totalMs);
+}
+if (floatActive) drawFloatContent();
+}, 1000);
+document.getElementById('filterEmpresa').addEventListener('change', () => { currentPageTimers = 1; renderTimers(); });
+document.getElementById('filterTipo').addEventListener('change', () => { currentPageTimers = 1; renderTimers(); });
+document.getElementById('filterEstado').addEventListener('change', () => { currentPageTimers = 1; renderTimers(); });
+document.getElementById('filterTrabajo').addEventListener('input', () => { currentPageTimers = 1; renderTimers(); });
+document.getElementById('filterFechaInicio').addEventListener('change', () => { currentPageTimers = 1; renderTimers(); });
+document.getElementById('filterFechaFin').addEventListener('change', () => { currentPageTimers = 1; renderTimers(); });
+document.getElementById('addBtn').addEventListener('click', () => {
+const n = document.getElementById('taskNameInput').value.trim() || `Trabajo ${siguienteId}`;
+const emp = document.getElementById('companyInput').value.trim();
+const t = document.getElementById('typeInput').value;
+const det = document.getElementById('detailInput').value.trim();
+const customValues = {};
+Object.keys(configData.customFields).forEach(f => {
+const sel = document.getElementById(`cf_form_${f}`);
+if (sel && sel.value) customValues[f] = sel.value;
+});
+registerCompanyAndJob(emp, n);
+cronometros[siguienteId] = new Cronometro(siguienteId, {nombre:n, empresa:emp, tipo:t, detalle:det, customValues});
+siguienteId++;
+['companyInput','taskNameInput','detailInput'].forEach(i => document.getElementById(i).value='');
+document.getElementById('typeInput').value = '';
+Object.keys(configData.customFields).forEach(f => {
+const sel = document.getElementById(`cf_form_${f}`);
+if (sel) sel.value = '';
+});
+guardarTodo(); currentPageTimers = 1; renderTimers();
+});
+document.getElementById('manualBtn').onclick = () => {
+document.getElementById('manualModal').classList.add('active');
+document.getElementById('manInicio').value = new Date().toISOString().slice(0,16);
+document.getElementById('manFin').value = new Date(Date.now() + 3600000).toISOString().slice(0,16);
+};
+function guardarManual() {
+const inicio = new Date(document.getElementById('manInicio').value);
+const fin = new Date(document.getElementById('manFin').value);
+if (isNaN(inicio) || isNaN(fin) || fin <= inicio) { alert('⚠️ Fechas inválidas.'); return; }
+const emp = document.getElementById('manEmpresa').value.trim();
+const tipo = document.getElementById('manTipo').value;
+const nombre = document.getElementById('manNombre').value.trim() || `Manual ${siguienteId}`;
+const det = document.getElementById('manDetalle').value.trim();
+const customValues = {};
+Object.keys(configData.customFields).forEach(f => {
+const sel = document.getElementById(`cf_man_${f}`);
+if (sel && sel.value) customValues[f] = sel.value;
+});
+registerCompanyAndJob(emp, nombre);
+cronometros[siguienteId] = new Cronometro(siguienteId, {
+nombre, empresa: emp, tipo, detalle: det,
+tiempoAcumulado: fin - inicio,
+inicioOriginal: inicio.toISOString(),
+finOriginal: fin.toISOString(),
+esManual: true,
+customValues
+});
+siguienteId++; guardarTodo(); closeModal('manualModal'); currentPageTimers = 1; renderTimers();
+}
+function copiarCronometro(id) {
+const orig = cronometros[id];
+if (!orig) return;
+const newId = siguienteId++;
+const newData = {
+nombre: orig.nombre + ' (copia)',
+empresa: orig.empresa,
+tipo: orig.tipo,
+detalle: orig.detalle,
+tiempoAcumulado: 0,
+esManual: false,
+customValues: JSON.parse(JSON.stringify(orig.customValues || {}))
+};
+cronometros[newId] = new Cronometro(newId, newData);
+guardarTodo();
+currentPageTimers = 1;
+renderTimers();
+alert(`✅ Cronómetro copiado como "${newData.nombre}".`);
+}
+function verDetalleCronometro(id) {
+const c = cronometros[id];
+if (!c) return;
+currentTimerDetailId = id;
+let tiempo = c.tiempoAcumulado;
+if (c.estaCorriendo) tiempo += (Date.now() - c.ultimaActualizacion);
+const estado = c.estaCorriendo ? '▶ CORRIENDO' : (c.esManual ? '📝 MANUAL' : '⏸ DETENIDO');
+const fechaInicio = c.inicioOriginal ? c.inicioOriginal.toLocaleString('es-ES') : 'N/A';
+const fechaFin = c.finOriginal ? c.finOriginal.toLocaleString('es-ES') : (c.estaCorriendo ? 'En curso...' : 'N/A');
+let customHtml = '';
+Object.keys(configData.customFields).forEach(f => {
+const val = c.customValues?.[f] || 'No definido';
+customHtml += `<div class="detail-item"><strong>🧩 ${f}</strong><span class="detail-value">${val}</span></div>`;
+});
+document.getElementById('timerDetailBody').innerHTML = `
+<div class="detail-grid">
+<div class="detail-item"><strong>📌 TRABAJO</strong><span class="detail-value">${c.nombre}</span></div>
+<div class="detail-item"><strong>🏢 EMPRESA</strong><span class="detail-value">${c.empresa || 'N/A'}</span></div>
+<div class="detail-item"><strong>📁 TIPO</strong><span class="detail-value">${c.tipo || 'N/A'}</span></div>
+<div class="detail-item"><strong>⏱️ ESTADO</strong><span class="detail-value">${estado}</span></div>
+<div class="detail-item"><strong>⏳ TIEMPO ACUMULADO</strong><span class="detail-value" style="font-size:1.3em; color:var(--primary); font-weight:bold;">${formatearDuracionGlobal(tiempo)}</span></div>
+<div class="detail-item"><strong>📊 HORAS DECIMALES</strong><span class="detail-value">${(tiempo/3600000).toFixed(2)} h</span></div>
+<div class="detail-item"><strong>🕒 INICIO</strong><span class="detail-value">${fechaInicio}</span></div>
+<div class="detail-item"><strong>🛑 FIN</strong><span class="detail-value">${fechaFin}</span></div>
+${customHtml}
+<div class="detail-item full"><strong>📝 DETALLE</strong><span class="detail-value">${c.detalle || 'Sin detalle'}</span></div>
+</div>
+`;
+document.getElementById('timerDetailModal').classList.add('active');
+}
+function editTimerFromModal() {
+if (currentTimerDetailId === null) return;
+const c = cronometros[currentTimerDetailId];
+if (!c) return;
+closeModal('timerDetailModal');
+document.getElementById('editTimerId').value = c.id;
+document.getElementById('editTimerNombre').value = c.nombre;
+document.getElementById('editTimerEmpresa').value = c.empresa;
+document.getElementById('editTimerDetalle').value = c.detalle;
+const tipoSel = document.getElementById('editTimerTipo');
+tipoSel.innerHTML = '<option value="">-- Sin tipo --</option>';
+configData.types.forEach(t => {
+tipoSel.innerHTML += `<option value="${t}" ${c.tipo===t?'selected':''}>${t}</option>`;
+});
+const customContainer = document.getElementById('editTimerCustomFields');
+customContainer.innerHTML = '';
+Object.keys(configData.customFields).forEach(f => {
+const opts = configData.customFields[f];
+const val = c.customValues?.[f] || '';
+const lbl = document.createElement('label');
+lbl.textContent = `🧩 ${f}`;
+customContainer.appendChild(lbl);
+const sel = document.createElement('select');
+sel.id = `edit_cf_${f}`;
+sel.innerHTML = `<option value="">--</option>` + opts.map(o => `<option value="${o}" ${val===o?'selected':''}>${o}</option>`).join('');
+customContainer.appendChild(sel);
+});
+document.getElementById('timerEditModal').classList.add('active');
+}
+function saveTimerEdit() {
+const id = parseInt(document.getElementById('editTimerId').value);
+const c = cronometros[id];
+if (!c) return;
+c.nombre = document.getElementById('editTimerNombre').value.trim();
+c.empresa = document.getElementById('editTimerEmpresa').value.trim();
+c.tipo = document.getElementById('editTimerTipo').value;
+c.detalle = document.getElementById('editTimerDetalle').value.trim();
+Object.keys(configData.customFields).forEach(f => {
+const sel = document.getElementById(`edit_cf_${f}`);
+if (sel) {
+if (!c.customValues) c.customValues = {};
+c.customValues[f] = sel.value;
+}
+});
+registerCompanyAndJob(c.empresa, c.nombre);
+guardarTodo();
+closeModal('timerEditModal');
+renderTimers();
+alert('✅ Cronómetro actualizado correctamente.');
+}
+function imprimirCronometro(id) {
+const c = cronometros[id];
+if (!c) return;
+let tiempo = c.tiempoAcumulado;
+if (c.estaCorriendo) tiempo += (Date.now() - c.ultimaActualizacion);
+const fechaInicio = c.inicioOriginal ? c.inicioOriginal.toLocaleString('es-ES') : 'N/A';
+const fechaFin = c.finOriginal ? c.finOriginal.toLocaleString('es-ES') : 'N/A';
+let customRows = '';
+Object.keys(configData.customFields).forEach(f => {
+const val = c.customValues?.[f] || '-';
+customRows += `<tr><th>🧩 ${f}</th><td>${val}</td></tr>`;
+});
+const printArea = document.getElementById('printArea');
+printArea.innerHTML = `
+<h2>📋 Ficha de Trabajo - ${c.nombre}</h2>
+<table>
+<tr><th>🏢 Empresa</th><td>${c.empresa || 'N/A'}</td></tr>
+<tr><th>📁 Tipo</th><td>${c.tipo || 'N/A'}</td></tr>
+${customRows}
+<tr><th>⏳ Tiempo</th><td>${formatearDuracionGlobal(tiempo)} (${(tiempo/3600000).toFixed(2)} h)</td></tr>
+<tr><th>🕒 Inicio</th><td>${fechaInicio}</td></tr>
+<tr><th>🛑 Fin</th><td>${fechaFin}</td></tr>
+<tr><th>📝 Detalle</th><td>${c.detalle || 'Sin detalle'}</td></tr>
+</table>
+<p style="text-align:right; margin-top:20px; font-size:0.8em;">Impreso: ${new Date().toLocaleString('es-ES')}</p>
+`;
+printArea.classList.add('active');
+window.print();
+setTimeout(() => { printArea.classList.remove('active'); }, 500);
+}
+function printTimerFromModal() {
+if (currentTimerDetailId !== null) {
+closeModal('timerDetailModal');
+imprimirCronometro(currentTimerDetailId);
+}
+}
+async function clearAllTimers() {
+if (confirm('⚠️ ¿Borrar TODOS los cronómetros?')) {
+cronometros = {}; siguienteId = 0;
+localStorage.removeItem('cronometros_ids');
+const keys = Object.keys(localStorage).filter(k => k.startsWith('cronometro_'));
+keys.forEach(k => localStorage.removeItem(k));
+guardarTodo(); renderTimers();
+alert('✅ Cronómetros eliminados.');
+}
+}
+async function clearAllAgenda() {
+if (confirm('⚠️ ¿Borrar TODA la agenda?')) {
+agendaItems = {}; siguienteAgendaId = 0; alarmasDisparadas.clear(); pendingFiles = [];
+boardPostIts.forEach(p => p.eventId = null);
+localStorage.removeItem('agenda_ids');
+const keys = Object.keys(localStorage).filter(k => k.startsWith('agenda_'));
+keys.forEach(k => localStorage.removeItem(k));
+try { await clearAllFilesFromDB(); } catch(e) {}
+guardarTodo(); renderAgenda(); renderBoard();
+alert('✅ Agenda eliminada.');
+}
+}
+document.getElementById('clearTimersBtn').addEventListener('click', clearAllTimers);
+document.getElementById('clearAgendaBtn').addEventListener('click', clearAllAgenda);
+// ==========================================
+// 📄 PAGINACIÓN
+// ==========================================
+function renderPaginationControls(containerId, current, total, callback) {
+const container = document.getElementById(containerId); if (!container) return; container.innerHTML = ''; if (total <= 1) return;
+const createBtn = (text, page, disabled = false, active = false) => { const btn = document.createElement('button'); btn.innerHTML = text; btn.disabled = disabled; if (active) btn.classList.add('active'); btn.onclick = () => callback(page); container.appendChild(btn); };
+createBtn('◀ Ant', current - 1, current === 1);
+for (let i = 1; i <= total; i++) { if (total > 7 && i > 2 && i < total - 1 && Math.abs(i - current) > 1) { if (i === 3 || i === total - 2) container.appendChild(document.createTextNode('...')); continue; } createBtn(i, i, false, i === current); }
+createBtn('Sig ▶', current + 1, current === total);
+}
+// ==========================================
+// 💾 GUARDADO - 🔧 CLAVE: Incluye imágenes de post-its
+// ==========================================
+function guardarTodo() {
+localStorage.setItem('cronometros_ids', JSON.stringify(Object.keys(cronometros).map(Number)));
+Object.keys(cronometros).forEach(id => {
+const c = cronometros[id];
+localStorage.setItem(`cronometro_${id}`, JSON.stringify({
+nombre:c.nombre, empresa:c.empresa, tipo:c.tipo, detalle:c.detalle,
+tiempoAcumulado:c.tiempoAcumulado, esManual:c.esManual,
+inicioOriginal:c.inicioOriginal?.toISOString(),
+finOriginal:c.finOriginal?.toISOString(),
+customValues: c.customValues || {}
+}));
+});
+localStorage.setItem('agenda_ids', JSON.stringify(Object.keys(agendaItems).map(Number)));
+Object.keys(agendaItems).forEach(id => { const a = agendaItems[id]; localStorage.setItem(`agenda_${id}`, JSON.stringify({ fecha:a.fecha, empresa:a.empresa, detalle:a.detalle, horaInicio:a.horaInicio, horaFin:a.horaFin, estado:a.estado, recurrencia:a.recurrencia })); });
+// 🔧 CLAVE: Guardar Post-Its CON imágenes en localStorage
+localStorage.setItem('board_postits', JSON.stringify(boardPostIts));
+localStorage.setItem('board_next_id', siguientePostItId);
+localStorage.setItem('boardZoom', boardZoom);
+scheduleDiskSave();
+}
+function cargarTodo() {
+loadConfig();
+JSON.parse(localStorage.getItem('cronometros_ids')||'[]').forEach(id => { const d = JSON.parse(localStorage.getItem(`cronometro_${id}`)||'{}'); if(d.nombre) { cronometros[id] = new Cronometro(id, d); registerCompanyAndJob(d.empresa, d.nombre); } });
+siguienteId = Object.keys(cronometros).length > 0 ? Math.max(...Object.keys(cronometros).map(Number)) + 1 : 0;
+JSON.parse(localStorage.getItem('agenda_ids')||'[]').forEach(id => { const d = JSON.parse(localStorage.getItem(`agenda_${id}`)||'{}'); if(d.fecha) { agendaItems[id] = new AgendaItem(id, d); registerCompanyAndJob(d.empresa, ''); } });
+siguienteAgendaId = Object.keys(agendaItems).length > 0 ? Math.max(...Object.keys(agendaItems).map(Number)) + 1 : 0;
+// 🔧 CLAVE: Cargar Post-Its CON imágenes desde localStorage
+boardPostIts = JSON.parse(localStorage.getItem('board_postits') || '[]');
+siguientePostItId = parseInt(localStorage.getItem('board_next_id') || '0');
+if (boardPostIts.length > 0) {
+const maxId = Math.max(...boardPostIts.map(p => p.id));
+if (maxId >= siguientePostItId) siguientePostItId = maxId + 1;
+// Asegurar que todos tengan array de imágenes
+boardPostIts.forEach(p => { if (!p.images) p.images = []; });
+}
+boardZoom = parseFloat(localStorage.getItem('boardZoom') || '1');
+updateAllDatalists();
+renderCustomFieldsForm();
+renderTimersHeader();
+renderTimersFooter();
+renderTimers();
+renderAgenda();
+}
+// ==========================================
+// 📊 EXCEL / PDF FILTRADOS
+// ==========================================
+function exportToExcel() {
+const items = getFilteredTimers();
+const wb = XLSX.utils.book_new();
+const dataCron = items.map(c => {
+const fI = c.inicioOriginal ? new Date(c.inicioOriginal) : null;
+const fF = c.finOriginal ? new Date(c.finOriginal) : null;
+let tiempo = c.tiempoAcumulado;
+if (c.estaCorriendo) tiempo += (Date.now() - c.ultimaActualizacion);
+const row = {
+'ID': c.id, 'Empresa': c.empresa, 'Trabajo': c.nombre, 'Tipo': c.tipo,
+'Fecha Inicio': fI ? fI.toLocaleDateString('es-ES') : '',
+'Hora Inicio': fI ? fI.toLocaleTimeString('es-ES', {hour:'2-digit', minute:'2-digit'}) : '',
+'Fecha Fin': fF ? fF.toLocaleDateString('es-ES') : '',
+'Hora Fin': fF ? fF.toLocaleTimeString('es-ES', {hour:'2-digit', minute:'2-digit'}) : '',
+'Tiempo': tiempo / 86400000,
+'Horas Decimales': (tiempo / 3600000).toFixed(2),
+'Detalle': c.detalle,
+'Origen': c.esManual ? 'Manual' : 'Cronómetro'
+};
+Object.keys(configData.customFields).forEach(f => {
+row[f] = c.customValues?.[f] || '';
+});
+return row;
+});
+const wsCron = XLSX.utils.json_to_sheet(dataCron);
+const rangeCron = XLSX.utils.decode_range(wsCron['!ref'] || 'A1');
+for (let R = 1; R <= rangeCron.e.r; ++R) {
+const addr = XLSX.utils.encode_cell({ r: R, c: 8 });
+if (wsCron[addr]) { wsCron[addr].z = '[h]:mm:ss'; wsCron[addr].t = 'n'; }
+}
+wsCron['!cols'] = [{wch:5},{wch:20},{wch:25},{wch:15},{wch:12},{wch:10},{wch:12},{wch:10},{wch:12},{wch:12},{wch:30},{wch:10}];
+Object.keys(configData.customFields).forEach(() => wsCron['!cols'].push({wch:15}));
+XLSX.utils.book_append_sheet(wb, wsCron, 'Cronometros');
+const dataAgenda = Object.values(agendaItems).map(a => {
+const est = a.estado === 'pendiente' ? 'Pendiente' : (a.estado === 'desarrollo' ? 'Desarrollo' : 'Terminado');
+return { 'ID': a.id, 'Fecha': a.fecha, 'Empresa': a.empresa, 'Detalle': a.detalle, 'Hora Inicio': a.horaInicio, 'Hora Fin': a.horaFin, 'Recurrencia': a.recurrencia, 'Estado': est };
+});
+const wsAgenda = XLSX.utils.json_to_sheet(dataAgenda);
+wsAgenda['!cols'] = [{wch:5},{wch:12},{wch:25},{wch:40},{wch:12},{wch:12},{wch:12},{wch:15}];
+XLSX.utils.book_append_sheet(wb, wsAgenda, 'Agenda');
+const fechaStr = new Date().toISOString().slice(0,10);
+XLSX.writeFile(wb, `cronometros_filtrados_${fechaStr}.xlsx`);
+alert(`✅ Excel exportado con ${items.length} cronómetros filtrados.`);
+}
+function exportToPDF() {
+const items = getFilteredTimers();
+if (items.length === 0) { alert('⚠️ No hay cronómetros para exportar con los filtros actuales.'); return; }
+const { jsPDF } = window.jspdf;
+const doc = new jsPDF();
+doc.setFontSize(16);
+doc.text('Reporte de Cronómetros Filtrados', 14, 15);
+doc.setFontSize(10);
+doc.text(`Generado: ${new Date().toLocaleString('es-ES')} | Total: ${items.length} registros`, 14, 22);
+const head = [['ID', 'Empresa', 'Trabajo', 'Tipo', 'Tiempo', 'Horas', 'Inicio', 'Detalle']];
+const body = items.map(c => {
+let tiempo = c.tiempoAcumulado;
+if (c.estaCorriendo) tiempo += (Date.now() - c.ultimaActualizacion);
+const fI = c.inicioOriginal ? c.inicioOriginal.toLocaleDateString('es-ES') : '-';
+return [
+c.id,
+c.empresa || '-',
+c.nombre,
+c.tipo || '-',
+formatearDuracionGlobal(tiempo),
+(tiempo/3600000).toFixed(2) + 'h',
+fI,
+(c.detalle || '-').substring(0, 40)
+];
+});
+doc.autoTable({
+head: head,
+body: body,
+startY: 28,
+styles: { fontSize: 8, cellPadding: 2 },
+headStyles: { fillColor: [33, 150, 243] },
+alternateRowStyles: { fillColor: [245, 245, 245] },
+margin: { top: 28 }
+});
+const fechaStr = new Date().toISOString().slice(0,10);
+doc.save(`cronometros_filtrados_${fechaStr}.pdf`);
+alert(`✅ PDF exportado con ${items.length} cronómetros.`);
+}
+document.getElementById('excelBtn').addEventListener('click', exportToExcel);
+document.getElementById('pdfBtn').addEventListener('click', exportToPDF);
+// ==========================================
+// 💾 BACKUP / RESTAURAR
+// ==========================================
+async function exportAllData() {
+const rawBackup = {};
+for (let i = 0; i < localStorage.length; i++) {
+const key = localStorage.key(i);
+if (key.startsWith('cronometro_') || key.startsWith('agenda_') || key.includes('ids') || key.includes('app_config') || key.includes('toggleAlert') || key.includes('tickEnabled') || key.startsWith('board')) rawBackup[key] = localStorage.getItem(key);
+}
+try {
+const allFiles = await getAllFilesFromDB();
+rawBackup['__indexedDB_files__'] = JSON.stringify(allFiles);
+} catch(e) {}
+const blob = new Blob([JSON.stringify(rawBackup, null, 2)], {type: 'application/json'});
+const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+a.download = `backup_gestor_${new Date().toISOString().slice(0,10)}.json`; a.click();
+}
+async function importAllData() { document.getElementById('importFileInput').click(); }
+document.getElementById('importFileInput').addEventListener('change', async function(e) {
+const file = e.target.files[0]; if (!file) return;
+const reader = new FileReader();
+reader.onload = async function(event) {
+try {
+const data = JSON.parse(event.target.result);
+if (confirm('⚠️ Esto reemplazará TODOS tus datos. ¿Continuar?')) {
+const keysToRemove = [];
+for (let i = 0; i < localStorage.length; i++) {
+const key = localStorage.key(i);
+if (key.startsWith('cronometro_') || key.startsWith('agenda_') || key.includes('ids') || key.includes('app_config') || key.includes('toggleAlert') || key.includes('tickEnabled') || key.startsWith('board')) keysToRemove.push(key);
+}
+keysToRemove.forEach(k => localStorage.removeItem(k));
+for (const key in data) { if (key !== '__indexedDB_files__') localStorage.setItem(key, data[key]); }
+if (data['__indexedDB_files__']) {
+try {
+const files = JSON.parse(data['__indexedDB_files__']);
+for (const file of files) { const { id, ...fileData } = file; await addFileToDB(fileData); }
+} catch(err) {}
+}
+alert('✅ Datos restaurados. Recargando...'); location.reload();
+}
+} catch (err) { alert('❌ Error al leer el archivo.'); }
+};
+reader.readAsText(file); this.value = '';
+});
+document.getElementById('exportAllBtn').addEventListener('click', exportAllData);
+document.getElementById('importAllBtn').addEventListener('click', importAllData);
+// ==========================================
+// 📊 DASHBOARD
+// ==========================================
+function updateDashboard() {
+const data = Object.values(cronometros); const totalMs = data.reduce((s, c) => s + c.tiempoAcumulado, 0);
+document.getElementById('statTotalHours').textContent = `${(totalMs / 3600000).toFixed(1)}h`;
+document.getElementById('statTotalJobs').textContent = data.length;
+document.getElementById('statTotalAgenda').textContent = Object.keys(agendaItems).length;
+const byCompany = {}; data.forEach(c => { const k = c.empresa || 'Sin empresa'; byCompany[k] = (byCompany[k] || 0) + c.tiempoAcumulado; });
+document.getElementById('statTotalCompanies').textContent = Object.keys(byCompany).length;
+const listContainer = document.getElementById('companyStatsList'); let listHTML = '';
+const sortedCompanies = Object.entries(byCompany).sort((a, b) => b[1] - a[1]);
+if (sortedCompanies.length === 0) listHTML += '<p style="color:var(--text-light); text-align:center; padding:20px;">No hay datos.</p>';
+else sortedCompanies.forEach(([emp, ms]) => { const horas = Math.floor(ms / 3600000); const mins = Math.floor((ms % 3600000) / 60000); listHTML += `<div style="display:flex; justify-content:space-between; align-items:center; padding:12px 15px; background:var(--bg); border-radius:8px; margin-bottom:8px; border-left: 5px solid ${getCompanyColor(emp)}; box-shadow: 0 2px 4px var(--shadow);"><strong style="font-size:1.05em;">${emp}</strong><span style="color:var(--primary); font-weight:bold; font-size:1.1em; font-variant-numeric:tabular-nums;">${horas}h ${mins}m</span></div>`; });
+listContainer.innerHTML = listHTML;
+}
+document.getElementById('refreshDashBtn').addEventListener('click', updateDashboard);
+const themeBtn = document.getElementById('themeBtn');
+if(localStorage.getItem('darkMode') === 'true') { document.body.classList.add('dark-mode'); themeBtn.textContent = '☀️ Claro'; }
+themeBtn.addEventListener('click', () => { document.body.classList.toggle('dark-mode'); const d = document.body.classList.contains('dark-mode'); themeBtn.textContent = d ? '☀️ Claro' : '🌙 Oscuro'; localStorage.setItem('darkMode', d); });
+// ==========================================
+// 🚀 INICIALIZACIÓN
+// ==========================================
+window.addEventListener('load', async () => {
+try {
+await initDB();
+cargarTodo();
+solicitarPermisoNotificaciones();
+const alertPref = localStorage.getItem('toggleAlertPopup');
+if (alertPref !== null) document.getElementById('toggleAlertPopup').checked = alertPref === 'true';
+document.getElementById('toggleAlertPopup').addEventListener('change', (e) => { localStorage.setItem('toggleAlertPopup', e.target.checked); });
+document.getElementById('tickSoundToggle').checked = tickEnabled;
+document.getElementById('tickSoundToggle').addEventListener('change', (e) => {
+tickEnabled = e.target.checked;
+localStorage.setItem('tickEnabled', tickEnabled);
+if (tickEnabled && !tickAudioContext) {
+try { tickAudioContext = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+}
+});
+document.getElementById('floatBtn').addEventListener('click', toggleFloat);
+setInterval(verificarAlarmas, 30000);
+verificarAlarmas();
+updateStorageIndicator();
+renderBoard();
+applyZoom();
+setupBoardZoomWheel();
+setupBoardPasteHandler();
+updateStorageReport();
+} catch(e) {
+console.error('Error inicializando:', e);
+alert('❌ Error al inicializar. Recarga la página.');
+}
+});
+</script>
+</body>
+</html>
